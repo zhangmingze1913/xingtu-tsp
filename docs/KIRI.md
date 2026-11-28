@@ -525,3 +525,14 @@ RSS=317.2 MiB
 单客户端 + 注册吞吐是限制
 需要分布式压测/分片，不是继续加池
 ```
+
+
+## 34. 双网关 40k 并发（负结果）
+
+```text
+tsp-gw10: 20000 terminals -> 5150 ok / 14850 timeout
+tsp-gw11: 20000 terminals -> 3014 ok / 16986 timeout
+elapsed 251.37s
+```
+
+Kiri 只有 4 vCPU / 10GB，两个网关+两个负载器互相争抢；40k 未通过，不能作为容量结论。
