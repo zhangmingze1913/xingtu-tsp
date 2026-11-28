@@ -38,12 +38,13 @@
 
 use std::{
     borrow::Cow,
+    collections::HashMap,
     path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc,
+        Arc, RwLock,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use sqlx::{any::AnyPoolOptions, AnyPool};
@@ -111,6 +112,14 @@ pub struct Db {
     /// SQLite has one writer; serialize hot telemetry transactions so a
     /// burst cannot turn into a storm of SQLITE_BUSY retries.
     sqlite_write_lock: Arc<tokio::sync::Mutex<()>>,
+    /// SHA-256 auth-code cache for reconnect storms. Auth codes are never
+    /// stored in plaintext here; entries expire after five minutes.
+    auth_cache: Arc<RwLock<HashMap<String, AuthCacheEntry>>>,
+}
+
+struct AuthCacheEntry {
+    digest: [u8; 32],
+    expires: Instant,
 }
 
 impl Db {
@@ -259,6 +268,7 @@ impl Db {
             kingbase,
             postgis: Arc::new(AtomicBool::new(false)),
             sqlite_write_lock: Arc::new(tokio::sync::Mutex::new(())),
+            auth_cache: Arc::new(RwLock::new(HashMap::new())),
         };
         db.initialize().await?;
         if backend == Backend::Postgres {

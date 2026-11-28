@@ -428,3 +428,12 @@ TSP_DB_ACQUIRE_TIMEOUT_SECS (default 15)
 ```
 
 池 200/超时 60 启动仍 pool timeout；3000 未进入压测。
+
+
+## 27. 鉴权码缓存
+
+```text
+SHA-256 auth cache, TTL 300s, 1M max
+```
+
+代码已加；PostgreSQL 启动 pool timeout，3000 未复测。

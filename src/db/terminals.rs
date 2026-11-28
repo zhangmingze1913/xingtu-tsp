@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use sqlx::Row;
 
 use crate::{
@@ -6,6 +8,8 @@ use crate::{
     security::crypto::provider_from_env,
     util::now_iso,
 };
+
+use sha2::{Digest, Sha256};
 
 use super::{get_i64, map_terminal, Db, TERMINAL_COLS, TERMINAL_COLS_BARE};
 
@@ -183,10 +187,42 @@ impl Db {
         if vaulted {
             terminal.auth_code = Some(auth_code.to_string());
         }
+        // Registration is the natural cache fill; subsequent 0x0102 checks
+        // for this terminal do not need a database round trip.
+        self.cache_terminal_auth(phone, terminal.auth_code.as_deref().unwrap_or(auth_code));
         Ok(terminal)
     }
 
+    fn auth_digest(code: &str) -> [u8; 32] {
+        Sha256::digest(code.as_bytes()).into()
+    }
+
+    /// Cache a verified auth code as a hash, bounded to one million entries.
+    pub fn cache_terminal_auth(&self, phone: &str, code: &str) {
+        let Ok(mut cache) = self.auth_cache.write() else {
+            return;
+        };
+        if cache.len() > 1_000_000 {
+            cache.clear();
+        }
+        cache.insert(
+            phone.to_string(),
+            super::AuthCacheEntry {
+                digest: Self::auth_digest(code),
+                expires: Instant::now() + Duration::from_secs(300),
+            },
+        );
+    }
+
     pub async fn verify_terminal_auth(&self, phone: &str, auth_code: &str) -> AppResult<bool> {
+        let digest = Self::auth_digest(auth_code);
+        if let Ok(cache) = self.auth_cache.read() {
+            if let Some(entry) = cache.get(phone) {
+                if entry.expires > Instant::now() && entry.digest == digest {
+                    return Ok(true);
+                }
+            }
+        }
         let Some(terminal) = self.get_terminal_by_phone(phone).await? else {
             return Ok(false);
         };
@@ -204,6 +240,7 @@ impl Db {
             None => false,
         };
         if matches {
+            self.cache_terminal_auth(phone, auth_code);
             let ts = now_iso();
             let sql = self.sql(
                 "UPDATE terminals SET status = 'online', last_heartbeat_at = ?2 WHERE phone = ?1",
