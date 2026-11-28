@@ -165,3 +165,28 @@ Kiri 旧镜像不包含这些改动；需重建镜像复测。
 代码新增 `sqlite_write_lock`，位置/批量事务在 SQLite 后端串行提交。
 
 Kiri 旧镜像不包含；重建后用 `5x5`/`10x10` 复测 `database is locked` 是否消失。
+
+
+## 12. 当前镜像构建阻塞
+
+2026-11-28 尝试 Kiri buildx 重建当前源码镜像：
+
+```text
+listing workers: connection error
+buildkitd.sock: no such file or directory
+frontend grpc server closed unexpectedly
+```
+
+重建 builder 仍失败：
+
+```text
+containers/create ... EOF
+```
+
+因此：
+
+```text
+本轮没有用最新源码重建 Kiri 镜像
+Kiri 运行结果仍来自旧 1.94 镜像
+不把源码优化冒充为容器验证
+```

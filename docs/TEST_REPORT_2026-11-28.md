@@ -46,6 +46,7 @@ tests/standards_fuzz.rs
 tests/health.rs
 tests/postgis_health.rs（opt-in，未设置 env 时跳过）
 tests/redis_cache.rs（Kiri Redis，opt-in）
+tests/storage.rs::sqlite_concurrent_location_ingest_does_not_busy
 ```
 
 ## 3. 本轮测试发现/覆盖

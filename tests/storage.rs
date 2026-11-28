@@ -175,3 +175,53 @@ async fn backfill_claims_works_on_sqlite() {
     let count = db.backfill_telemetry_claims().await.expect("backfill");
     assert_eq!(count, 0);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sqlite_concurrent_location_ingest_does_not_busy() {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("db-concurrent-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("create dir");
+    let db = Db::open(dir.join("tsp.db").to_string_lossy().into_owned())
+        .await
+        .expect("open file db");
+    seed::seed_if_empty(&db).await.expect("seed");
+    let vehicle_id = db
+        .list_vehicles(None, None, Some(1), Some(1), "*")
+        .await
+        .expect("vehicles")
+        .items[0]
+        .vehicle
+        .id
+        .clone();
+    let now = chrono::Utc::now();
+    let mut tasks = Vec::new();
+    for index in 0..16usize {
+        let db = db.clone();
+        let vehicle_id = vehicle_id.clone();
+        let ts = (now + chrono::Duration::seconds(index as i64)).to_rfc3339();
+        tasks.push(tokio::spawn(async move {
+            db.ingest_location(LocationSample {
+                vehicle_id,
+                ts,
+                lat: 31.23,
+                lon: 121.47,
+                speed: 20.0,
+                heading: 90.0,
+                ignition: true,
+                soc: Some(50.0),
+                odometer_km: None,
+                source: "concurrent-test".to_string(),
+                extra_json: None,
+            })
+            .await
+        }));
+    }
+    for task in tasks {
+        task.await
+            .expect("join")
+            .expect("concurrent ingest must not be busy")
+            .expect("vehicle exists");
+    }
+    drop(db);
+    std::fs::remove_dir_all(&dir).ok();
+}

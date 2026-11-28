@@ -268,7 +268,7 @@ cargo test --test auth --test vehicles --test standards --test storage --test cl
 
 ```text
 lib 302 passed
-integration 49 passed
+integration 50 passed
 fmt clean
 clippy --all-targets clean
 ```
