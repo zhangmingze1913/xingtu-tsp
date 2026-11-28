@@ -177,3 +177,11 @@ no database is locked
 2000 warm: 0 failed
 3000: 974 RST
 ```
+
+
+## 14. 3000 宿主 PostgreSQL
+
+```text
+3000 ok / 0 failed / 33.11s
+auth cache + backlog 4096 + pool 100
+```

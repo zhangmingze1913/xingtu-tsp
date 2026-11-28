@@ -827,3 +827,26 @@ TTL: 300s
 目的：3000/1M 重连时 0x0102 不再每连接查 DB。
 
 验证：storage/jt808 测试通过；PostgreSQL 池 100 启动仍 pool timeout，未进入 3000 压测，不能宣称缓存已解决 3000。
+
+
+## 40. 2026-11-28 3000 终端通过（宿主 PostgreSQL）
+
+组合：
+
+```text
+SHA-256 auth cache
+TCP listen backlog 4096
+PostgreSQL pool 100
+acquire timeout 60s
+```
+
+结果：
+
+```text
+3000 terminals
+ok=3000
+failed=0
+elapsed=33.11s
+```
+
+这是首次 3000 全部成功；Kiri 镜像尚未重建，尚不能写成 Kiri 容器结果。
