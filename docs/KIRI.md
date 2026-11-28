@@ -190,3 +190,35 @@ containers/create ... EOF
 Kiri 运行结果仍来自旧 1.94 镜像
 不把源码优化冒充为容器验证
 ```
+
+
+## 13. 当前源码镜像复测（2026-11-28）
+
+Kiri 构建当前源码：
+
+```text
+rust:1.100-bookworm
+release profile 31m41s
+image xingtu-tsp:kiri-current 43.3MB
+```
+
+运行：
+
+```text
+18200:8090 HTTP
+18201:18080 JT808
+SQLite
+```
+
+结果：
+
+```text
+10x10：308.4 req/s，0 失败
+20x20：443.1 req/s，0 失败
+顺序 100：p50 5.4 ms，p95 8.5 ms
+JT808：鉴权 + 5 点全部 result=0
+容器：57.52 MiB
+日志：无 database is locked
+```
+
+这验证了 `sqlite_write_lock`/pragma 和之前的心跳/session/terminal 缓存优化。

@@ -123,3 +123,16 @@ container RSS: 60.09 MiB
 ```
 
 生产 runtime 为 Tokio；可选实验 runtime 依赖已卸载。
+
+
+## 8. Kiri 当前源码复测
+
+```text
+xingtu-tsp:kiri-current
+rust:1.100
+10x10: 308.4 req/s
+20x20: 443.1 req/s
+0 failed
+JT808 5 points OK
+no database is locked
+```

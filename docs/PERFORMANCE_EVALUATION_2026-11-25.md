@@ -606,3 +606,18 @@ ingest_locations
 SQLite 后端串行化写事务，避免并发提交互相 SQLITE_BUSY；PostgreSQL/MySQL 不加锁。
 
 代价：SQLite 写吞吐下降，但比 `database is locked` 重试更稳定。
+
+
+## 25. 2026-11-28 Kiri 当前源码复测
+
+```text
+image: xingtu-tsp:kiri-current (rust:1.100, 43.3MB)
+10x10: 308.4 req/s, 0 failed
+20x20: 443.1 req/s, 0 failed
+p50 5.4ms, p95 8.5ms
+JT808 auth + 5 points all result=0
+RSS 57.52 MiB
+no database is locked
+```
+
+相比旧 1.94 镜像的 90.1/181.6，本轮优化后的当前源码在 Kiri 下更高吞吐且无 SQLite 锁错误。
