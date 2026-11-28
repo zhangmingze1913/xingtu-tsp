@@ -24,13 +24,15 @@ pub(super) async fn ingest_location(
         tracing::debug!(terminal = %frame.terminal_id, "terminal is not bound to a vehicle");
         return 1;
     };
+    // Redis session ownership is connection-scoped: refresh it on the first
+    // location, not on every point. Heartbeats refresh the TTL separately.
     if !sessions.contains(frame.terminal_id.as_str()) {
         sessions.insert(frame.terminal_id.clone());
+        state
+            .cluster
+            .register_session(&frame.terminal_id, peer)
+            .await;
     }
-    state
-        .cluster
-        .register_session(&frame.terminal_id, peer)
-        .await;
     // 0x0002 owns the terminal heartbeat write. A location report must not
     // issue one UPDATE per point at 100k msg/s; the cluster session below
     // still marks the terminal online for routing.
@@ -94,13 +96,15 @@ pub(super) async fn ingest_batch(
     let Some(vehicle_id) = terminal.vehicle_id else {
         return 1;
     };
+    // Redis session ownership is connection-scoped: refresh it on the first
+    // location, not on every point. Heartbeats refresh the TTL separately.
     if !sessions.contains(frame.terminal_id.as_str()) {
         sessions.insert(frame.terminal_id.clone());
+        state
+            .cluster
+            .register_session(&frame.terminal_id, peer)
+            .await;
     }
-    state
-        .cluster
-        .register_session(&frame.terminal_id, peer)
-        .await;
     // Heartbeat persistence is handled by 0x0002; locations only update
     // session ownership and telemetry.
 

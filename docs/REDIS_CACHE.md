@@ -98,3 +98,16 @@ Redis Cluster 百万 key 压测
 ```
 
 当前缓存是性能优化，不是业务真相源；PostgreSQL 仍是权威。
+
+
+## 8. Session 写放大
+
+位置/批量不再每点 `SETEX tsp:session`：
+
+```text
+首次位置注册
+后续点只维护本地 sessions
+0x0002 心跳刷新 TTL
+```
+
+百万终端下避免约 100k Redis SETEX/s。

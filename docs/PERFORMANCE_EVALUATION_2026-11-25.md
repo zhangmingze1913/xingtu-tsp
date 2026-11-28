@@ -534,3 +534,24 @@ UPDATE terminals SET last_heartbeat_at=...
 ```
 
 这不改变在线路由的 cluster session；减少每点 DB 写放大。
+
+
+## 20. 2026-11-28 Redis session 写放大
+
+位置/批量路径原每点：
+
+```text
+cluster.register_session -> Redis SETEX tsp:session:<phone>
+```
+
+即使该连接已注册，仍每点刷新。
+
+改为：
+
+```text
+首次位置 -> 写入 Redis session
+后续点 -> 只更新本地 sessions
+0x0002 心跳 -> 负责刷新 TTL
+```
+
+百万终端/10s 位置场景，约 100k SETEX/s 降为连接级写入。
