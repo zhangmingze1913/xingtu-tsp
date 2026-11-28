@@ -111,3 +111,18 @@ JT808：鉴权 + 5 点全部 result=0
 ```
 
 镜像仍是旧 1.94 构建，不包含最新心跳优化。
+
+
+## 8. Redis 缓存验证
+
+```powershell
+& $d --context kiri run -d --name tsp-redis -p 16379:6379 redis:7-alpine
+$env:TSP_TEST_REDIS_URL='redis://127.0.0.1:16379/'
+cargo test --test redis_cache
+```
+
+结果：
+
+```text
+terminal_cache_roundtrip_and_invalidate -> ok
+```

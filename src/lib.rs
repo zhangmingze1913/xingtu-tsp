@@ -17,7 +17,7 @@
 mod api;
 pub mod auth;
 mod auth_keys;
-mod cluster;
+pub mod cluster;
 pub mod config;
 pub mod db;
 pub mod error;

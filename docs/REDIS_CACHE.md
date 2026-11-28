@@ -111,3 +111,16 @@ Redis Cluster 百万 key 压测
 ```
 
 百万终端下避免约 100k Redis SETEX/s。
+
+
+## 9. 测试
+
+Kiri Redis：
+
+```powershell
+docker --context kiri run -d --name tsp-redis -p 16379:6379 redis:7-alpine
+$env:TSP_TEST_REDIS_URL='redis://127.0.0.1:16379/'
+cargo test --test redis_cache
+```
+
+验证 set/get/invalidate。

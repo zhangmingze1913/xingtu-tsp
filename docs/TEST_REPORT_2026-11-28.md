@@ -45,6 +45,7 @@ tests/pii_vault.rs
 tests/standards_fuzz.rs
 tests/health.rs
 tests/postgis_health.rs（opt-in，未设置 env 时跳过）
+tests/redis_cache.rs（Kiri Redis，opt-in）
 ```
 
 ## 3. 本轮测试发现/覆盖
@@ -103,6 +104,14 @@ Docker/kind 全链路复测
 
 
 ## 7. Kiri 补充
+
+Kiri Redis：
+
+```text
+docker --context kiri run -d --name tsp-redis -p 16379:6379 redis:7-alpine
+TSP_TEST_REDIS_URL=redis://127.0.0.1:16379/
+terminal_cache_roundtrip_and_invalidate -> ok
+```
 
 Kiri 0.2.2 已安装并运行 WSL2 engine：
 

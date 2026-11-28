@@ -224,14 +224,14 @@ impl Cluster {
 
     /// Read-through cache for terminal -> vehicle binding and metadata.
     /// Location/auth hot paths hit this before PostgreSQL.
-    pub(crate) async fn cached_terminal(&self, phone: &str) -> Option<Terminal> {
+    pub async fn cached_terminal(&self, phone: &str) -> Option<Terminal> {
         let mut conn = self.connection()?;
         let key = format!("{TERMINAL_CACHE_PREFIX}{phone}");
         let raw: Option<String> = conn.get(key).await.ok()?;
         serde_json::from_str(&raw?).ok()
     }
 
-    pub(crate) async fn cache_terminal(&self, terminal: &Terminal) {
+    pub async fn cache_terminal(&self, terminal: &Terminal) {
         let Some(mut conn) = self.connection() else {
             return;
         };
@@ -247,7 +247,7 @@ impl Cluster {
         }
     }
 
-    pub(crate) async fn invalidate_terminal(&self, phone: &str) {
+    pub async fn invalidate_terminal(&self, phone: &str) {
         let Some(mut conn) = self.connection() else {
             return;
         };
