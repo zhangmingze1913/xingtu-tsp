@@ -2,6 +2,7 @@
 
 use super::*;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn ingest_location(
     state: &AppState,
     frame: &Frame,
@@ -9,20 +10,26 @@ pub(super) async fn ingest_location(
     authenticated: bool,
     peer: &str,
     sessions: &mut HashSet<String>,
+    terminal_vehicles: &mut HashMap<String, String>,
     _out_tx: &mpsc::Sender<Vec<u8>>,
 ) -> u8 {
     if !authenticated {
         tracing::debug!(terminal = %frame.terminal_id, "location before authentication rejected");
         return 1;
     }
-    let terminal = terminal_for(state, &frame.terminal_id).await;
-    let Some(terminal) = terminal else {
-        tracing::debug!(terminal = %frame.terminal_id, "location from unknown terminal");
-        return 1;
-    };
-    let Some(vehicle_id) = terminal.vehicle_id else {
-        tracing::debug!(terminal = %frame.terminal_id, "terminal is not bound to a vehicle");
-        return 1;
+    let vehicle_id = if let Some(vehicle_id) = terminal_vehicles.get(&frame.terminal_id) {
+        vehicle_id.clone()
+    } else {
+        let Some(terminal) = terminal_for(state, &frame.terminal_id).await else {
+            tracing::debug!(terminal = %frame.terminal_id, "location from unknown terminal");
+            return 1;
+        };
+        let Some(vehicle_id) = terminal.vehicle_id else {
+            tracing::debug!(terminal = %frame.terminal_id, "terminal is not bound to a vehicle");
+            return 1;
+        };
+        terminal_vehicles.insert(frame.terminal_id.clone(), vehicle_id.clone());
+        vehicle_id
     };
     // Redis session ownership is connection-scoped: refresh it on the first
     // location, not on every point. Heartbeats refresh the TTL separately.
@@ -78,6 +85,7 @@ pub(super) async fn ingest_location(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn ingest_batch(
     state: &AppState,
     frame: &Frame,
@@ -85,16 +93,23 @@ pub(super) async fn ingest_batch(
     authenticated: bool,
     peer: &str,
     sessions: &mut HashSet<String>,
+    terminal_vehicles: &mut HashMap<String, String>,
     _out_tx: &mpsc::Sender<Vec<u8>>,
 ) -> u8 {
     if !authenticated {
         return 1;
     }
-    let Some(terminal) = terminal_for(state, &frame.terminal_id).await else {
-        return 1;
-    };
-    let Some(vehicle_id) = terminal.vehicle_id else {
-        return 1;
+    let vehicle_id = if let Some(vehicle_id) = terminal_vehicles.get(&frame.terminal_id) {
+        vehicle_id.clone()
+    } else {
+        let Some(terminal) = terminal_for(state, &frame.terminal_id).await else {
+            return 1;
+        };
+        let Some(vehicle_id) = terminal.vehicle_id else {
+            return 1;
+        };
+        terminal_vehicles.insert(frame.terminal_id.clone(), vehicle_id.clone());
+        vehicle_id
     };
     // Redis session ownership is connection-scoped: refresh it on the first
     // location, not on every point. Heartbeats refresh the TTL separately.

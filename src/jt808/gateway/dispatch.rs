@@ -11,6 +11,7 @@ pub(super) async fn process_frame(
     authenticated: &mut bool,
     peer: &str,
     sessions: &mut HashSet<String>,
+    terminal_vehicles: &mut HashMap<String, String>,
     out_tx: &mpsc::Sender<Vec<u8>>,
     cancel: &Arc<AtomicBool>,
 ) -> Option<Vec<u8>> {
@@ -115,6 +116,7 @@ pub(super) async fn process_frame(
                 *authenticated,
                 peer,
                 sessions,
+                terminal_vehicles,
                 out_tx,
             )
             .await;
@@ -146,6 +148,7 @@ pub(super) async fn process_frame(
                 *authenticated,
                 peer,
                 sessions,
+                terminal_vehicles,
                 out_tx,
             )
             .await;

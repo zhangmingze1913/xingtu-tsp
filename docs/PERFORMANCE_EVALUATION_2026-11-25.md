@@ -555,3 +555,16 @@ cluster.register_session -> Redis SETEX tsp:session:<phone>
 ```
 
 百万终端/10s 位置场景，约 100k SETEX/s 降为连接级写入。
+
+
+## 21. 2026-11-28 每连接 terminal 绑定缓存
+
+位置/批量首次查询终端后，在连接内缓存：
+
+```text
+phone -> vehicle_id
+```
+
+后续点不再 Redis GET / DB 查询。百万终端/10s 位置场景，terminal 查询从每点降为每连接一次。
+
+限制：绑定变更需重连生效；绑定 API 仍失效 Redis 缓存，但已存在连接不会热更新。若需在线改绑，发送踢下线或引入版本号。

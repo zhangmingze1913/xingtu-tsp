@@ -230,6 +230,7 @@ where
     let fragment_ttl = Duration::from_secs(30);
     let mut authenticated = false;
     let mut sessions: HashSet<String> = HashSet::new();
+    let mut terminal_vehicles: HashMap<String, String> = HashMap::new();
 
     loop {
         if cancel.load(Ordering::Relaxed) {
@@ -363,6 +364,7 @@ where
                 &mut authenticated,
                 &peer,
                 &mut sessions,
+                &mut terminal_vehicles,
                 &out_tx,
                 &cancel,
             )
