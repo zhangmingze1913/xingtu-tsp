@@ -506,3 +506,22 @@ off 20k: 15253/4747, 128.11s
 ```
 
 负结果，默认 on。
+
+
+## 33. 50000 with pool 200
+
+```text
+Kiri internal, PostgreSQL pool 200
+50000 terminals
+ok=20251 failed=29749
+elapsed=298.4s
+RSS=317.2 MiB
+```
+
+结论：
+
+```text
+放大池未提升 50k
+单客户端 + 注册吞吐是限制
+需要分布式压测/分片，不是继续加池
+```
