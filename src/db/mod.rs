@@ -188,7 +188,16 @@ impl Db {
                         sqlx::query("PRAGMA foreign_keys = ON")
                             .execute(&mut *conn)
                             .await?;
-                        sqlx::query("PRAGMA busy_timeout = 5000")
+                        sqlx::query("PRAGMA busy_timeout = 30000")
+                            .execute(&mut *conn)
+                            .await?;
+                        sqlx::query("PRAGMA synchronous = NORMAL")
+                            .execute(&mut *conn)
+                            .await?;
+                        sqlx::query("PRAGMA temp_store = MEMORY")
+                            .execute(&mut *conn)
+                            .await?;
+                        sqlx::query("PRAGMA cache_size = -65536")
                             .execute(&mut *conn)
                             .await?;
                         // WAL is meaningless for a private in-memory database and
@@ -196,6 +205,9 @@ impl Db {
                         // enable it for file-backed databases.
                         if !in_memory {
                             sqlx::query("PRAGMA journal_mode = WAL")
+                                .execute(&mut *conn)
+                                .await?;
+                            sqlx::query("PRAGMA wal_autocheckpoint = 1000")
                                 .execute(&mut *conn)
                                 .await?;
                         }

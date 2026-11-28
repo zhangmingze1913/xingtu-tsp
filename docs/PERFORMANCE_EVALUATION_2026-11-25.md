@@ -577,3 +577,18 @@ TSP_JT808_OUTBOX_CAPACITY，默认 32
 ```
 
 百万连接下按内存/慢消费者调参；过小会频繁拒绝，过大放内存。
+
+
+## 23. 2026-11-28 SQLite 锁
+
+Kiri 高并发暴露 `database is locked`。文件库已有 WAL/5s timeout，补：
+
+```text
+busy_timeout 30s
+synchronous NORMAL
+temp_store MEMORY
+cache_size 64MiB
+wal_autocheckpoint 1000
+```
+
+仍不改变 SQLite 单写上限；生产用 PostgreSQL。

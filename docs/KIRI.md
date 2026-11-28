@@ -143,3 +143,18 @@ database is locked
 ```
 
 说明 SQLite 单写仍是容器压测上限；生产需 PostgreSQL。
+
+
+## 10. SQLite 锁缓解
+
+代码已增加：
+
+```text
+busy_timeout = 30000
+synchronous = NORMAL
+temp_store = MEMORY
+cache_size = -65536
+wal_autocheckpoint = 1000
+```
+
+Kiri 旧镜像不包含这些改动；需重建镜像复测。
