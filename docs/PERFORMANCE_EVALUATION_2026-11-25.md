@@ -719,3 +719,13 @@ HTTP health 200
 ```
 
 少量 RST 仍未消除。
+
+
+## 33. 2026-11-28 3000 stagger
+
+```text
+stagger 5ms, 3000 terminals
+321 ok / 2679 deadline, 63.33s
+```
+
+3000 未稳定，非单纯连接风暴。

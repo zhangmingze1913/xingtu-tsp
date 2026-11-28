@@ -59,7 +59,11 @@ async fn terminal(
     heartbeats: usize,
     hold: Duration,
     timeout: Duration,
+    stagger: Duration,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    if !stagger.is_zero() {
+        tokio::time::sleep(stagger * index as u32).await;
+    }
     let phone = format!("99000{index:07}");
     let mut stream = TcpStream::connect(&address).await?;
     stream.set_nodelay(true)?;
@@ -139,6 +143,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .and_then(|value| value.parse().ok())
             .unwrap_or(0),
     );
+    let stagger_ms: u64 = std::env::var("TSP_LOAD_STAGGER_MS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    let stagger = Duration::from_millis(stagger_ms);
     println!("JT808 load: {terminals} terminals, {heartbeats} heartbeats, gateway {address}");
     let ok = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
@@ -148,7 +157,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ok = ok.clone();
         let failed = failed.clone();
         tasks.push(tokio::spawn(async move {
-            match terminal(address, index, heartbeats, hold, timeout).await {
+            match terminal(address, index, heartbeats, hold, timeout, stagger).await {
                 Ok(()) => {
                     ok.fetch_add(1, Ordering::Relaxed);
                 }

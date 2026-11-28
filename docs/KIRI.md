@@ -356,3 +356,15 @@ HTTP health 仍为 200
 ```
 
 说明不是进程崩溃；仍有少量 RST，需继续定位 WSL relay/客户端。
+
+
+## 21. 3000 stagger 复测
+
+```text
+TSP_LOAD_STAGGER_MS=5
+3000 terminals
+ok=321 failed=2679 deadline
+elapsed=63.33s
+```
+
+说明不是单纯瞬时连接风暴；3000 容量仍未达标。
