@@ -57,6 +57,7 @@ async fn terminal(
     address: String,
     index: usize,
     heartbeats: usize,
+    hold: Duration,
     timeout: Duration,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let phone = format!("99000{index:07}");
@@ -110,6 +111,9 @@ async fn terminal(
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
+    if !hold.is_zero() {
+        tokio::time::sleep(hold).await;
+    }
     Ok(())
 }
 
@@ -129,6 +133,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|value| value.parse().ok())
         .unwrap_or(15);
     let timeout = Duration::from_secs(timeout_secs);
+    let hold = Duration::from_secs(
+        std::env::var("TSP_LOAD_HOLD_SECS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0),
+    );
     println!("JT808 load: {terminals} terminals, {heartbeats} heartbeats, gateway {address}");
     let ok = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
@@ -138,7 +148,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ok = ok.clone();
         let failed = failed.clone();
         tasks.push(tokio::spawn(async move {
-            match terminal(address, index, heartbeats, timeout).await {
+            match terminal(address, index, heartbeats, hold, timeout).await {
                 Ok(()) => {
                     ok.fetch_add(1, Ordering::Relaxed);
                 }

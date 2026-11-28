@@ -707,3 +707,15 @@ nofile 1,048,576; ephemeral ports 16,384
 ```
 
 3000 仍未稳定；不能宣称 3000 容量。
+
+
+## 32. 2026-11-28 连接保持
+
+负载器支持 `TSP_LOAD_HOLD_SECS`；2000 保持 10s：
+
+```text
+1997 ok / 3 RST
+HTTP health 200
+```
+
+少量 RST 仍未消除。

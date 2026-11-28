@@ -337,3 +337,22 @@ Kiri `--network host`，排除端口代理：
 已有终端重连显著加快
 仍有 3 个 connection reset，未完全稳定
 ```
+
+
+## 20. 连接保持压测
+
+新增负载器参数：
+
+```text
+TSP_LOAD_HOLD_SECS
+```
+
+保持 2000 连接 10s 复测：
+
+```text
+ok=1997
+failed=3 RST
+HTTP health 仍为 200
+```
+
+说明不是进程崩溃；仍有少量 RST，需继续定位 WSL relay/客户端。
