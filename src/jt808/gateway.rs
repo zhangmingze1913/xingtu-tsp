@@ -241,7 +241,10 @@ where
         let read =
             match tokio::time::timeout(Duration::from_secs(180), reader.read(&mut chunk)).await {
                 Ok(Ok(read)) => read,
-                Ok(Err(_)) => break,
+                Ok(Err(error)) => {
+                    tracing::debug!(%peer, %error, "JT808 read error; closing");
+                    break;
+                }
                 Err(_) => break,
             };
         if read == 0 {

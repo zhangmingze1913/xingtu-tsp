@@ -676,3 +676,13 @@ ok=1922 / 78 connection closed
 ```
 
 未全部通过；需继续分析 78 个连接关闭，不能宣称 2000 稳定。
+
+
+## 29. 2026-11-28 2000 重连波动
+
+```text
+首次 2000 新终端：1922 ok / 78 closed
+立即重复 2000：1177 ok / 823 closed
+```
+
+失败集中于 connection closed，需区分旧连接清理、会话踢下线、SQLite 注册延迟。新增 `jt808_disconnects_total` 与 read error 日志。
