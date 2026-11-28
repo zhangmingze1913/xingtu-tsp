@@ -878,3 +878,14 @@ Kiri/WSL relay 仍是容器侧 3000 限制。
 ```
 
 Kiri 容器内部压测，绕过 Windows→WSL relay。10000 全通过；20000 接近边界。
+
+
+## 43. 2026-11-29 20k 稳定 / 50k 边界
+
+```text
+20000 warm: 20000/0, 91.95s, RSS 315.8 MiB
+50000 default: 28314/21686 source-port exhaustion
+50000 expanded ports: 30198/19802 bad 0x8100, 213.4s
+```
+
+20k 稳定；50k 受源端口和注册吞吐限制。

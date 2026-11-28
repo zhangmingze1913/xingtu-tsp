@@ -478,3 +478,22 @@ RSS=20.02 MiB
 20000 接近上限（38 RST）
 此前 3000 RST 是 Windows→WSL relay，不是应用
 ```
+
+
+## 31. 20000 稳定 / 50000 边界
+
+Kiri 内部：
+
+```text
+20000 warm: 20000/0, 91.95s, RSS 315.8 MiB
+50000 default ports: 28314/21686 (Cannot assign requested address)
+50000 WSL ports 1024-65535: 30198/19802 bad 0x8100, 213.4s, RSS 638 MiB
+```
+
+结论：
+
+```text
+默认 ephemeral 端口约 28k 是 50k 的第一层限制
+放宽端口后，应用/DB 注册吞吐约 30k 成为下一层
+20000 稳定；50000 未通过
+```

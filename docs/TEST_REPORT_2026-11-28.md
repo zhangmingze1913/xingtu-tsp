@@ -193,3 +193,11 @@ auth cache + backlog 4096 + pool 100
 10000: 10000/0, 27.88s
 20000: 19962/38 RST, 92.83s
 ```
+
+
+## 16. Kiri 20k/50k
+
+```text
+20000: 0 failed
+50000: 30198 ok / 19802 bad 0x8100 (expanded ports)
+```
