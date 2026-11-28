@@ -793,3 +793,20 @@ PostgreSQL + 当前源码，池 100，3000 终端：
 ```
 
 日志仍有 `pool timed out`；池 200 复测因宿主进程未启动无效。3000 未通过。
+
+
+## 38. 2026-11-28 DB acquire timeout
+
+新增：
+
+```text
+TSP_DB_ACQUIRE_TIMEOUT_SECS 默认 15，范围 1..300
+```
+
+PostgreSQL 池 200 + acquire 60：
+
+```text
+应用启动阶段 pool timed out，未进入压测
+```
+
+结论：单纯放大池/超时会放大启动竞争，3000 未通过。

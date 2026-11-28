@@ -419,3 +419,12 @@ PostgreSQL pool 100: 3000 -> 2552 ok / 448 rejected
 ```
 
 仍有 pool timeout；3000 未达标。
+
+
+## 26. DB acquire timeout
+
+```text
+TSP_DB_ACQUIRE_TIMEOUT_SECS (default 15)
+```
+
+池 200/超时 60 启动仍 pool timeout；3000 未进入压测。

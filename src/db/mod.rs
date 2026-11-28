@@ -190,9 +190,14 @@ impl Db {
                 .map(|value| value.clamp(2, 500))
                 .unwrap_or(10)
         };
+        let acquire_timeout = std::env::var("TSP_DB_ACQUIRE_TIMEOUT_SECS")
+            .ok()
+            .and_then(|value| value.parse::<u64>().ok())
+            .map(|value| value.clamp(1, 300))
+            .unwrap_or(15);
         let mut options = AnyPoolOptions::new()
             .max_connections(max_connections)
-            .acquire_timeout(Duration::from_secs(15))
+            .acquire_timeout(Duration::from_secs(acquire_timeout))
             .after_connect(move |conn, _meta| {
                 Box::pin(async move {
                     if backend == Backend::Sqlite {
