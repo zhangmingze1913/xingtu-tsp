@@ -194,7 +194,12 @@ impl Db {
                         sqlx::query("PRAGMA busy_timeout = 30000")
                             .execute(&mut *conn)
                             .await?;
-                        sqlx::query("PRAGMA synchronous = NORMAL")
+                        let synchronous = match std::env::var("TSP_SQLITE_SYNCHRONOUS").as_deref() {
+                            Ok("OFF") => "OFF",
+                            Ok("FULL") => "FULL",
+                            _ => "NORMAL",
+                        };
+                        sqlx::query(&format!("PRAGMA synchronous = {synchronous}"))
                             .execute(&mut *conn)
                             .await?;
                         sqlx::query("PRAGMA temp_store = MEMORY")

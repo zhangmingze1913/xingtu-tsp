@@ -754,3 +754,23 @@ RSS 53.34 MiB
 ```
 
 负结果：注册 SQL 单次往返不是 3000 的主要瓶颈。
+
+
+## 36. 2026-11-28 SQLite synchronous 基准开关
+
+新增 `TSP_SQLITE_SYNCHRONOUS`：
+
+```text
+NORMAL (默认)
+FULL
+OFF (仅基准，不保证掉电持久性)
+```
+
+3000 冷注册，宿主 debug 构建：
+
+```text
+NORMAL: 1281 ok / 1719 timeout, 89.47s
+OFF:    2072 ok / 928 timeout, 76.97s
+```
+
+OFF 有提升但仍不足 3000；生产不得使用 OFF。

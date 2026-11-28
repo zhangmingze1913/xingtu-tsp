@@ -398,3 +398,14 @@ RSS=53.34 MiB
 瓶颈不在注册 SQL 往返，可能在客户端/WSL relay/并发建立
 2000 仍为稳定边界
 ```
+
+
+## 24. SQLite synchronous 基准
+
+```text
+TSP_SQLITE_SYNCHRONOUS=OFF
+3000 cold: 2072 ok / 928 timeout, 76.97s
+NORMAL: 1281/1719
+```
+
+OFF 仅用于基准，默认 NORMAL；3000 仍未达标。
