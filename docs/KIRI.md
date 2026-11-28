@@ -158,3 +158,10 @@ wal_autocheckpoint = 1000
 ```
 
 Kiri 旧镜像不包含这些改动；需重建镜像复测。
+
+
+## 11. SQLite 串行写
+
+代码新增 `sqlite_write_lock`，位置/批量事务在 SQLite 后端串行提交。
+
+Kiri 旧镜像不包含；重建后用 `5x5`/`10x10` 复测 `database is locked` 是否消失。

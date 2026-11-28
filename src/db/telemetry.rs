@@ -225,6 +225,11 @@ impl Db {
         &self,
         sample: LocationSample,
     ) -> crate::error::AppResult<Option<IngestOutcome>> {
+        let _sqlite_guard = if self.is_sqlite() {
+            Some(self.sqlite_write_lock.lock().await)
+        } else {
+            None
+        };
         let mut tx = self.pool().begin().await?;
         let outcome = self
             .ingest_location_tx(&mut tx, sample, false, None)
@@ -241,6 +246,11 @@ impl Db {
         // 0x0704 batches can arrive out of timestamp order; trip/fence state
         // machines need chronological input.
         samples.sort_by(|a, b| a.ts.cmp(&b.ts));
+        let _sqlite_guard = if self.is_sqlite() {
+            Some(self.sqlite_write_lock.lock().await)
+        } else {
+            None
+        };
         let mut tx = self.pool().begin().await?;
         // One vehicle/state read per distinct vehicle, not per point. The
         // in-memory previous state advances with each accepted sample.

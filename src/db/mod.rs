@@ -108,6 +108,9 @@ pub struct Db {
     backend: Backend,
     kingbase: bool,
     postgis: Arc<AtomicBool>,
+    /// SQLite has one writer; serialize hot telemetry transactions so a
+    /// burst cannot turn into a storm of SQLITE_BUSY retries.
+    sqlite_write_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Db {
@@ -237,6 +240,7 @@ impl Db {
             backend,
             kingbase,
             postgis: Arc::new(AtomicBool::new(false)),
+            sqlite_write_lock: Arc::new(tokio::sync::Mutex::new(())),
         };
         db.initialize().await?;
         if backend == Backend::Postgres {

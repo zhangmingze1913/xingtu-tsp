@@ -592,3 +592,17 @@ wal_autocheckpoint 1000
 ```
 
 仍不改变 SQLite 单写上限；生产用 PostgreSQL。
+
+
+## 24. 2026-11-28 SQLite 串行写
+
+新增进程级 `sqlite_write_lock`：
+
+```text
+ingest_location
+ingest_locations
+```
+
+SQLite 后端串行化写事务，避免并发提交互相 SQLITE_BUSY；PostgreSQL/MySQL 不加锁。
+
+代价：SQLite 写吞吐下降，但比 `database is locked` 重试更稳定。
