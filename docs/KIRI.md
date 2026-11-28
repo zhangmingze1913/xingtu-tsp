@@ -260,3 +260,25 @@ elapsed=5.69s
 ```
 
 这是 1000 个并发终端连接，不是 1000 万；1M 仍需分布式压测。
+
+
+## 15. 持续/峰值压测
+
+1000 终端、10 次心跳：
+
+```text
+ok=1000 failed=0
+elapsed=17.29s
+容器 RSS 152.2 MiB
+无数据库锁/panic
+```
+
+2000 终端、1 次心跳（旧镜像）：
+
+```text
+ok=1363 failed=637
+elapsed=19.84s
+失败为 deadline has elapsed
+```
+
+旧镜像没有 `register_jt_terminal`/`heartbeat_terminal` 的 SQLite 串行锁；代码已补，需重建镜像后复测 2000。

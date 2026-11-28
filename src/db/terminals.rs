@@ -99,6 +99,11 @@ impl Db {
         terminal_model: &str,
         auth_code: &str,
     ) -> AppResult<Terminal> {
+        let _sqlite_guard = if self.is_sqlite() {
+            Some(self.sqlite_write_lock.lock().await)
+        } else {
+            None
+        };
         let imei = format!("86{phone}");
         let id = uuid::Uuid::new_v4().to_string();
         let ts = now_iso();
@@ -200,6 +205,11 @@ impl Db {
     }
 
     pub async fn heartbeat_terminal(&self, phone: &str) -> AppResult<()> {
+        let _sqlite_guard = if self.is_sqlite() {
+            Some(self.sqlite_write_lock.lock().await)
+        } else {
+            None
+        };
         let ts = now_iso();
         let sql = self
             .sql("UPDATE terminals SET status = 'online', last_heartbeat_at = ?2 WHERE phone = ?1");

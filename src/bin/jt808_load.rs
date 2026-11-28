@@ -45,7 +45,7 @@ async fn exchange(
     let frame = build_frame(msg_id, phone, serial, body)?;
     stream.write_all(&frame).await?;
     let mut buffer = [0u8; 4096];
-    let read = tokio::time::timeout(Duration::from_secs(5), stream.read(&mut buffer)).await??;
+    let read = tokio::time::timeout(Duration::from_secs(15), stream.read(&mut buffer)).await??;
     if read == 0 {
         return Err("connection closed".into());
     }

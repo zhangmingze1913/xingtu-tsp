@@ -145,3 +145,11 @@ jt808_load: 1000 ok, 0 failed, 5.69s
 RSS 81.32 MiB
 no database is locked
 ```
+
+
+## 10. Kiri 持续/峰值
+
+```text
+1000 x 10 heartbeat: 0 failed, 17.29s, RSS 152.2 MiB
+2000 x 1 heartbeat old image: 1363 ok / 637 timeout
+```
