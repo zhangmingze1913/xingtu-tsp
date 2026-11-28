@@ -686,3 +686,13 @@ ok=1922 / 78 connection closed
 ```
 
 失败集中于 connection closed，需区分旧连接清理、会话踢下线、SQLite 注册延迟。新增 `jt808_disconnects_total` 与 read error 日志。
+
+
+## 30. 2026-11-28 2000 host-network
+
+```text
+2000 new, 60s: 1924 ok / 76 timeout, 69.79s
+2000 warm, 120s: 1997 ok / 3 RST, 16.92s
+```
+
+排除 Kiri 端口代理；瓶颈在 SQLite 新终端注册写吞吐。3 个 RST 未解决。

@@ -161,3 +161,11 @@ no database is locked
 1922 ok / 78 connection closed
 35.15s, RSS 53.38 MiB
 ```
+
+
+## 12. Kiri 2000 host-network
+
+```text
+1997 ok / 3 RST
+16.92s (warm)
+```

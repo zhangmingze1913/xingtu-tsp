@@ -318,3 +318,22 @@ read error 日志
 ```
 
 下一轮需用全新容器、等待旧连接清理后复测。
+
+
+## 18. 2000 终端 host-network 复测
+
+Kiri `--network host`，排除端口代理：
+
+```text
+2000 新终端, timeout 60s: 1924 ok / 76 deadline, 69.79s
+2000 复测, timeout 120s: 1997 ok / 3 RST, 16.92s
+```
+
+结论：
+
+```text
+端口代理不是主因
+首次新终端注册受 SQLite 写入吞吐限制
+已有终端重连显著加快
+仍有 3 个 connection reset，未完全稳定
+```
