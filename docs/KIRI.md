@@ -379,3 +379,22 @@ SQLite/PostgreSQL: INSERT ... RETURNING
 ```
 
 减少注册一次 SELECT；Kiri 镜像尚未重建，3000 结果未变。
+
+
+## 23. RETURNING 镜像 3000 复测
+
+```text
+image: kiri-current3
+3000 cold terminals
+ok=1778 failed=1222 RST
+elapsed=44.04s
+RSS=53.34 MiB
+```
+
+结论：
+
+```text
+单次 INSERT..RETURNING 未解决 3000 冷注册
+瓶颈不在注册 SQL 往返，可能在客户端/WSL relay/并发建立
+2000 仍为稳定边界
+```
