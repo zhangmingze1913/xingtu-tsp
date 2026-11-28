@@ -222,3 +222,41 @@ JT808：鉴权 + 5 点全部 result=0
 ```
 
 这验证了 `sqlite_write_lock`/pragma 和之前的心跳/session/terminal 缓存优化。
+
+
+## 14. 多终端 JT808 压测（2026-11-28）
+
+新增负载器：
+
+```text
+src/bin/jt808_load.rs
+0x0100 注册 -> 解析 0x8100 鉴权码 -> 0x0102 鉴权 -> 0x0002 心跳
+```
+
+Kiri 容器关闭内置车队模拟器：
+
+```text
+TSP_DEMO_MODE=false
+```
+
+命令：
+
+```powershell
+$env:TSP_JT808_ADDR='127.0.0.1:18301'
+$env:TSP_LOAD_TERMINALS='1000'
+$env:TSP_LOAD_HEARTBEATS='1'
+cargo run --release --bin jt808_load
+```
+
+结果：
+
+```text
+ok=1000
+failed=0
+elapsed=5.69s
+容器 RSS=81.32 MiB
+日志无 database is locked
+无 panic
+```
+
+这是 1000 个并发终端连接，不是 1000 万；1M 仍需分布式压测。

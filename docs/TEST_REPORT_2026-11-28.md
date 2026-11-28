@@ -136,3 +136,12 @@ rust:1.100
 JT808 5 points OK
 no database is locked
 ```
+
+
+## 9. Kiri 1000 终端连接
+
+```text
+jt808_load: 1000 ok, 0 failed, 5.69s
+RSS 81.32 MiB
+no database is locked
+```

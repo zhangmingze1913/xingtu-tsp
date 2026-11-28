@@ -621,3 +621,27 @@ no database is locked
 ```
 
 相比旧 1.94 镜像的 90.1/181.6，本轮优化后的当前源码在 Kiri 下更高吞吐且无 SQLite 锁错误。
+
+
+## 26. 2026-11-28 1000 终端 JT808 连接
+
+负载器：
+
+```text
+0x0100 register
+0x8100 auth code
+0x0102 auth
+0x0002 heartbeat
+```
+
+Kiri 当前镜像，关闭 demo 内置模拟器：
+
+```text
+ok=1000
+failed=0
+elapsed=5.69s
+container RSS 81.32 MiB
+无 database is locked / panic
+```
+
+验证了连接建立、注册、鉴权、心跳路径；未验证 1000 终端持续位置上报。
