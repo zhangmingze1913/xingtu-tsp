@@ -774,3 +774,22 @@ OFF:    2072 ok / 928 timeout, 76.97s
 ```
 
 OFF 有提升但仍不足 3000；生产不得使用 OFF。
+
+
+## 37. 2026-11-28 DB 连接池可配置
+
+新增：
+
+```text
+TSP_DB_MAX_CONNECTIONS
+默认 10，范围 2..500
+```
+
+PostgreSQL + 当前源码，池 100，3000 终端：
+
+```text
+2552 ok / 448 auth rejected
+45.18s
+```
+
+日志仍有 `pool timed out`；池 200 复测因宿主进程未启动无效。3000 未通过。

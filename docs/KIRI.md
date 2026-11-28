@@ -409,3 +409,13 @@ NORMAL: 1281/1719
 ```
 
 OFF 仅用于基准，默认 NORMAL；3000 仍未达标。
+
+
+## 25. DB 连接池
+
+```text
+TSP_DB_MAX_CONNECTIONS
+PostgreSQL pool 100: 3000 -> 2552 ok / 448 rejected
+```
+
+仍有 pool timeout；3000 未达标。

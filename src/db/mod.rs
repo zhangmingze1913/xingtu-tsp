@@ -181,7 +181,15 @@ impl Db {
         // is idempotent (see sqlx::any::install_default_drivers).
         sqlx::any::install_default_drivers();
 
-        let max_connections = if in_memory { 1 } else { 10 };
+        let max_connections = if in_memory {
+            1
+        } else {
+            std::env::var("TSP_DB_MAX_CONNECTIONS")
+                .ok()
+                .and_then(|value| value.parse::<u32>().ok())
+                .map(|value| value.clamp(2, 500))
+                .unwrap_or(10)
+        };
         let mut options = AnyPoolOptions::new()
             .max_connections(max_connections)
             .acquire_timeout(Duration::from_secs(15))
