@@ -214,7 +214,7 @@ where
 {
     let (mut reader, mut writer) = tokio::io::split(stream);
     let cancel = Arc::new(AtomicBool::new(false));
-    let (out_tx, mut out_rx) = mpsc::channel::<Vec<u8>>(SESSION_OUTBOX_CAPACITY);
+    let (out_tx, mut out_rx) = mpsc::channel::<Vec<u8>>(state.config.jt808_outbox_capacity.max(1));
     let writer_task = tokio::spawn(async move {
         while let Some(frame) = out_rx.recv().await {
             if writer.write_all(&frame).await.is_err() {

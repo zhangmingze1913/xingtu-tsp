@@ -126,3 +126,20 @@ cargo test --test redis_cache
 ```text
 terminal_cache_roundtrip_and_invalidate -> ok
 ```
+
+
+## 9. SQLite 写锁观察
+
+高并发重连压测时旧 1.94 镜像出现：
+
+```text
+database is locked
+```
+
+降为 20 顺序 + 5x5 并发后：
+
+```text
+90.1 req/s，0 失败
+```
+
+说明 SQLite 单写仍是容器压测上限；生产需 PostgreSQL。

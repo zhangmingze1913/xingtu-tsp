@@ -34,8 +34,6 @@ use crate::{
 };
 
 const SESSION_SHARDS: usize = 64;
-const SESSION_OUTBOX_CAPACITY: usize = 32;
-
 type TerminalSender = mpsc::Sender<Vec<u8>>;
 
 struct TerminalSession {

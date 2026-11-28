@@ -117,6 +117,8 @@ pub struct Config {
     pub jt808_allowed_cidrs: Vec<String>,
     /// Maximum concurrent JT808 TCP connections accepted by this process.
     pub jt808_max_connections: usize,
+    /// Per-connection downlink queue capacity (bounded backpressure).
+    pub jt808_outbox_capacity: usize,
 }
 
 impl Config {
@@ -281,6 +283,11 @@ impl Config {
                 .and_then(|value| value.parse::<usize>().ok())
                 .filter(|value| *value > 0)
                 .unwrap_or(1_000_000),
+            jt808_outbox_capacity: env::var("TSP_JT808_OUTBOX_CAPACITY")
+                .ok()
+                .and_then(|value| value.parse::<usize>().ok())
+                .filter(|value| *value > 0)
+                .unwrap_or(32),
             jt808_allowed_cidrs: env::var("TSP_JT808_ALLOWED_CIDRS")
                 .ok()
                 .map(|value| {
