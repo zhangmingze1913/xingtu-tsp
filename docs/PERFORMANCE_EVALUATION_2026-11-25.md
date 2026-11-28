@@ -850,3 +850,19 @@ elapsed=33.11s
 ```
 
 这是首次 3000 全部成功；Kiri 镜像尚未重建，尚不能写成 Kiri 容器结果。
+
+
+## 41. 2026-11-29 Kiri 当前镜像 3000
+
+```text
+kiri-current4 + PostgreSQL pool100
+1997 ok / 1003 RST, 25.23s, RSS 20.02 MiB
+```
+
+宿主同源码：
+
+```text
+3000 ok / 0 failed / 33.11s
+```
+
+Kiri/WSL relay 仍是容器侧 3000 限制。

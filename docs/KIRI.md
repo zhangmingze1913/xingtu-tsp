@@ -437,3 +437,24 @@ SHA-256 auth cache, TTL 300s, 1M max
 ```
 
 代码已加；PostgreSQL 启动 pool timeout，3000 未复测。
+
+
+## 29. Kiri 当前镜像 3000（2026-11-29）
+
+```text
+image: kiri-current4
+PostgreSQL pool 100
+auth cache + backlog 4096
+3000 terminals
+ok=1997 failed=1003 RST
+elapsed=25.23s
+RSS=20.02 MiB
+```
+
+同源码宿主直连：
+
+```text
+3000 ok / 0 failed / 33.11s
+```
+
+差异说明 Kiri/WSL 本机 relay 仍是容器侧 3000 的限制；不宣称 Kiri 3000 通过。
