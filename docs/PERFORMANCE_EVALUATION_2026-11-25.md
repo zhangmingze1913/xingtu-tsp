@@ -696,3 +696,14 @@ ok=1922 / 78 connection closed
 ```
 
 排除 Kiri 端口代理；瓶颈在 SQLite 新终端注册写吞吐。3 个 RST 未解决。
+
+
+## 31. 2026-11-28 2000 稳定 / 3000 未稳定
+
+```text
+2000 warm: 2000 ok / 0 failed, 15.35s
+3000: 2026 ok / 974 RST, 23.1s
+nofile 1,048,576; ephemeral ports 16,384
+```
+
+3000 仍未稳定；不能宣称 3000 容量。

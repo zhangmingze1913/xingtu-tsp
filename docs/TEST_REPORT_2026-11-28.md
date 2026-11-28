@@ -169,3 +169,11 @@ no database is locked
 1997 ok / 3 RST
 16.92s (warm)
 ```
+
+
+## 13. Kiri 2000/3000
+
+```text
+2000 warm: 0 failed
+3000: 974 RST
+```
