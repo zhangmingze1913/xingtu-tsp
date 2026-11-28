@@ -241,6 +241,17 @@ impl Db {
                                 .execute(&mut *conn)
                                 .await?;
                         }
+                    } else if backend == Backend::Postgres {
+                        // Benchmark-only tradeoff: fewer WAL flushes for a
+                        // registration storm. Default is the server's on.
+                        if std::env::var("TSP_PG_SYNCHRONOUS_COMMIT")
+                            .map(|value| value.eq_ignore_ascii_case("off"))
+                            .unwrap_or(false)
+                        {
+                            sqlx::query("SET synchronous_commit = off")
+                                .execute(&mut *conn)
+                                .await?;
+                        }
                     } else if backend == Backend::Mysql {
                         // The server default may be latin1; force utf8mb4 for
                         // the session so Chinese seed data and API payloads are

@@ -889,3 +889,21 @@ Kiri 容器内部压测，绕过 Windows→WSL relay。10000 全通过；20000 �
 ```
 
 20k 稳定；50k 受源端口和注册吞吐限制。
+
+
+## 44. 2026-11-29 PostgreSQL synchronous_commit
+
+新增基准开关：
+
+```text
+TSP_PG_SYNCHRONOUS_COMMIT=off
+默认 on
+```
+
+20k 冷注册，宿主 PostgreSQL：
+
+```text
+off: 15253 ok / 4747 bad 0x8100, 128.11s
+```
+
+未改善，默认保持 on；不推荐生产关闭。
