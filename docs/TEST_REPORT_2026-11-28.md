@@ -185,3 +185,11 @@ no database is locked
 3000 ok / 0 failed / 33.11s
 auth cache + backlog 4096 + pool 100
 ```
+
+
+## 15. Kiri 内部容量
+
+```text
+10000: 10000/0, 27.88s
+20000: 19962/38 RST, 92.83s
+```

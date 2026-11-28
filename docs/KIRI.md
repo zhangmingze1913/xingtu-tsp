@@ -458,3 +458,23 @@ RSS=20.02 MiB
 ```
 
 差异说明 Kiri/WSL 本机 relay 仍是容器侧 3000 的限制；不宣称 Kiri 3000 通过。
+
+
+## 30. Kiri 内部负载（最终）
+
+把 `jt808_load` 加入镜像，容器内部直连，绕过 Windows→WSL relay：
+
+```text
+3000  terminals: 3000/0
+5000  terminals: 5000/0, 12.46s
+10000 terminals: 10000/0, 27.88s, RSS 157 MiB
+20000 terminals: 19962 ok / 38 RST, 92.83s, RSS 305.9 MiB
+```
+
+结论：
+
+```text
+应用侧 10000 终端全部通过
+20000 接近上限（38 RST）
+此前 3000 RST 是 Windows→WSL relay，不是应用
+```

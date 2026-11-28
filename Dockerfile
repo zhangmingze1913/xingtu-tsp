@@ -22,6 +22,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=builder /build/target/release/xingtu-tsp /usr/local/bin/xingtu-tsp
+COPY --from=builder /build/target/release/jt808_load /usr/local/bin/jt808_load
 COPY web ./web
 
 USER tsp

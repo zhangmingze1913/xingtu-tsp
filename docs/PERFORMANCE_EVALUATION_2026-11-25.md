@@ -866,3 +866,15 @@ kiri-current4 + PostgreSQL pool100
 ```
 
 Kiri/WSL relay 仍是容器侧 3000 限制。
+
+
+## 42. 2026-11-29 Kiri 内部容量
+
+```text
+3000:  3000/0
+5000:  5000/0, 12.46s
+10000: 10000/0, 27.88s, RSS 157 MiB
+20000: 19962/38 RST, 92.83s, RSS 305.9 MiB
+```
+
+Kiri 容器内部压测，绕过 Windows→WSL relay。10000 全通过；20000 接近边界。
