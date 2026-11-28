@@ -153,3 +153,11 @@ no database is locked
 1000 x 10 heartbeat: 0 failed, 17.29s, RSS 152.2 MiB
 2000 x 1 heartbeat old image: 1363 ok / 637 timeout
 ```
+
+
+## 11. Kiri 2000 终端
+
+```text
+1922 ok / 78 connection closed
+35.15s, RSS 53.38 MiB
+```

@@ -282,3 +282,17 @@ elapsed=19.84s
 ```
 
 旧镜像没有 `register_jt_terminal`/`heartbeat_terminal` 的 SQLite 串行锁；代码已补，需重建镜像后复测 2000。
+
+
+## 16. 2000 终端当前源码复测
+
+`TSP_LOAD_TIMEOUT_SECS=60`，Kiri `kiri-current2`：
+
+```text
+ok=1922
+failed=78 (connection closed)
+elapsed=35.15s
+RSS=53.38 MiB
+```
+
+相比旧镜像 1363/637 明显改善；仍未全部成功。

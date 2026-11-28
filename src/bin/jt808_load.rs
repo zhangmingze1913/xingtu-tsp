@@ -41,11 +41,12 @@ async fn exchange(
     phone: &str,
     serial: u16,
     body: &[u8],
+    timeout: Duration,
 ) -> Result<Frame, Box<dyn std::error::Error + Send + Sync>> {
     let frame = build_frame(msg_id, phone, serial, body)?;
     stream.write_all(&frame).await?;
     let mut buffer = [0u8; 4096];
-    let read = tokio::time::timeout(Duration::from_secs(15), stream.read(&mut buffer)).await??;
+    let read = tokio::time::timeout(timeout, stream.read(&mut buffer)).await??;
     if read == 0 {
         return Err("connection closed".into());
     }
@@ -56,6 +57,7 @@ async fn terminal(
     address: String,
     index: usize,
     heartbeats: usize,
+    timeout: Duration,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let phone = format!("99000{index:07}");
     let mut stream = TcpStream::connect(&address).await?;
@@ -67,6 +69,7 @@ async fn terminal(
         &phone,
         1,
         &registration_body(),
+        timeout,
     )
     .await?;
     if registration.msg_id != MSG_REGISTER_RESPONSE || registration.body.len() < 4 {
@@ -79,14 +82,29 @@ async fn terminal(
         .trim_matches('\0')
         .trim()
         .to_string();
-    let authenticated =
-        exchange(&mut stream, MSG_TERMINAL_AUTH, &phone, 2, auth.as_bytes()).await?;
+    let authenticated = exchange(
+        &mut stream,
+        MSG_TERMINAL_AUTH,
+        &phone,
+        2,
+        auth.as_bytes(),
+        timeout,
+    )
+    .await?;
     if authenticated.body.get(2).copied().unwrap_or(1) != 0 {
         return Err(format!("{phone}: auth rejected").into());
     }
 
     for serial in 0..heartbeats {
-        let ack = exchange(&mut stream, MSG_HEARTBEAT, &phone, (3 + serial) as u16, &[]).await?;
+        let ack = exchange(
+            &mut stream,
+            MSG_HEARTBEAT,
+            &phone,
+            (3 + serial) as u16,
+            &[],
+            timeout,
+        )
+        .await?;
         if ack.body.get(2).copied().unwrap_or(1) != 0 {
             return Err(format!("{phone}: heartbeat rejected").into());
         }
@@ -106,6 +124,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(3);
+    let timeout_secs: u64 = std::env::var("TSP_LOAD_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(15);
+    let timeout = Duration::from_secs(timeout_secs);
     println!("JT808 load: {terminals} terminals, {heartbeats} heartbeats, gateway {address}");
     let ok = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
@@ -115,7 +138,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ok = ok.clone();
         let failed = failed.clone();
         tasks.push(tokio::spawn(async move {
-            match terminal(address, index, heartbeats).await {
+            match terminal(address, index, heartbeats, timeout).await {
                 Ok(()) => {
                     ok.fetch_add(1, Ordering::Relaxed);
                 }

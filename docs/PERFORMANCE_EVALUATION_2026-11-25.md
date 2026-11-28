@@ -662,3 +662,17 @@ container RSS 81.32 MiB
 ```
 
 注册/心跳写路径已补 SQLite 串行锁；旧镜像未包含，需重建复测。
+
+
+## 28. 2026-11-28 2000 终端复测
+
+当前源码 Kiri 镜像 + 注册/心跳 SQLite 串行锁：
+
+```text
+TSP_LOAD_TERMINALS=2000
+TSP_LOAD_TIMEOUT_SECS=60
+ok=1922 / 78 connection closed
+35.15s, RSS 53.38 MiB
+```
+
+未全部通过；需继续分析 78 个连接关闭，不能宣称 2000 稳定。
