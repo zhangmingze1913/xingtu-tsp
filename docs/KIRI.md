@@ -368,3 +368,14 @@ elapsed=63.33s
 ```
 
 说明不是单纯瞬时连接风暴；3000 容量仍未达标。
+
+
+## 22. 注册 SQL 优化
+
+当前代码：
+
+```text
+SQLite/PostgreSQL: INSERT ... RETURNING
+```
+
+减少注册一次 SELECT；Kiri 镜像尚未重建，3000 结果未变。

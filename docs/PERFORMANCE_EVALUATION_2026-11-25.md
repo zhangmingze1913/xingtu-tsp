@@ -729,3 +729,17 @@ stagger 5ms, 3000 terminals
 ```
 
 3000 未稳定，非单纯连接风暴。
+
+
+## 34. 2026-11-28 注册 SQL 单次往返
+
+`register_jt_terminal`：
+
+```text
+SQLite/PostgreSQL: INSERT ... ON CONFLICT ... RETURNING
+MySQL: 保留 INSERT + SELECT
+```
+
+目的：把新终端注册从 2 次 DB 往返降为 1 次，缓解 3000 冷启动注册吞吐。
+
+已通过 storage/jt808 测试；Kiri 镜像未重建，3000 未复测。

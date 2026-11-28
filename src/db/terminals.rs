@@ -7,7 +7,7 @@ use crate::{
     util::now_iso,
 };
 
-use super::{get_i64, map_terminal, Db, TERMINAL_COLS};
+use super::{get_i64, map_terminal, Db, TERMINAL_COLS, TERMINAL_COLS_BARE};
 
 const AUTH_CODE_VAULT_MARKER: &str = "__pii_vault__";
 
@@ -150,22 +150,35 @@ impl Db {
             }
             None => (auth_code.to_string(), false),
         };
-        self.query(&sql)
-            .bind(&id)
-            .bind(&imei)
-            .bind(phone)
-            .bind(terminal_model)
-            .bind(&stored_auth_code)
-            .bind(&ts)
-            .execute(self.pool())
-            .await?;
-        let query = format!("SELECT {TERMINAL_COLS} FROM terminals t WHERE t.imei = ?1");
-        let select_sql = self.sql(&query);
-        let row = self
-            .query(&select_sql)
-            .bind(&imei)
-            .fetch_one(self.pool())
-            .await?;
+        let row = if self.is_mysql() {
+            self.query(&sql)
+                .bind(&id)
+                .bind(&imei)
+                .bind(phone)
+                .bind(terminal_model)
+                .bind(&stored_auth_code)
+                .bind(&ts)
+                .execute(self.pool())
+                .await?;
+            let query = format!("SELECT {TERMINAL_COLS} FROM terminals t WHERE t.imei = ?1");
+            let select_sql = self.sql(&query);
+            self.query(&select_sql)
+                .bind(&imei)
+                .fetch_one(self.pool())
+                .await?
+        } else {
+            let query = format!("{sql} RETURNING {TERMINAL_COLS_BARE}");
+            let returning_sql = self.sql(&query);
+            self.query(&returning_sql)
+                .bind(&id)
+                .bind(&imei)
+                .bind(phone)
+                .bind(terminal_model)
+                .bind(&stored_auth_code)
+                .bind(&ts)
+                .fetch_one(self.pool())
+                .await?
+        };
         let mut terminal = map_terminal(&row)?;
         if vaulted {
             terminal.auth_code = Some(auth_code.to_string());

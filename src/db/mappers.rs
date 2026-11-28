@@ -109,6 +109,10 @@ pub(crate) const TERMINAL_COLS: &str =
     "t.id, t.imei, t.phone, t.iccid, t.model, t.firmware, t.protocol, \
     t.vehicle_id, t.status, t.auth_code, t.last_heartbeat_at, t.created_at, t.bound_at";
 
+/// Same columns for `RETURNING` clauses, which cannot use the `t.` alias.
+pub(crate) const TERMINAL_COLS_BARE: &str = "id, imei, phone, iccid, model, firmware, protocol, \
+    vehicle_id, status, auth_code, last_heartbeat_at, created_at, bound_at";
+
 pub(crate) fn map_alert(row: &AnyRow) -> sqlx::Result<Alert> {
     Ok(Alert {
         id: row.try_get(0)?,
