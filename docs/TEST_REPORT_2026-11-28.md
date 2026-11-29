@@ -3,7 +3,7 @@
 ## 1. 结果
 
 ```text
-lib                    303 passed
+lib                    305 passed
 integration            48 passed
 doc tests               0 passed
 all-targets            通过
@@ -201,3 +201,13 @@ auth cache + backlog 4096 + pool 100
 20000: 0 failed
 50000: 30198 ok / 19802 bad 0x8100 (expanded ports)
 ```
+
+
+## 17. Phase 1 Sprint 2
+
+```text
+registration_supports_legacy_and_2019_layouts
+terminal_attributes_accept_minimal_eighty_byte_body
+```
+
+修复 0x0107 最小 body 80 字节边界与 GNSS 偏移；lib 305 passed。

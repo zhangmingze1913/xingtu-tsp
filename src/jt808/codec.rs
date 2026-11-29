@@ -726,7 +726,8 @@ pub fn parse_registration(body: &[u8]) -> Result<RegistrationData, ProtocolError
 /// 0x0107 terminal attributes, 2019 candidate layout. Unknown tails are kept
 /// in `raw_hex`; callers must not treat this as conformance-tested.
 pub fn parse_terminal_attributes(body: &[u8]) -> Result<TerminalAttributes, ProtocolError> {
-    if body.len() < 79 {
+    // 77-byte fixed header + hardware length + firmware length + GNSS.
+    if body.len() < 80 {
         return Err(ProtocolError::InvalidParameters);
     }
     let clean = |bytes: &[u8]| {
@@ -745,7 +746,8 @@ pub fn parse_terminal_attributes(body: &[u8]) -> Result<TerminalAttributes, Prot
     index += hardware_len;
     let firmware_len = body[index] as usize;
     index += 1;
-    if index + firmware_len + 2 > body.len() {
+    // The GNSS byte follows the firmware string; the body must include it.
+    if index + firmware_len >= body.len() {
         return Err(ProtocolError::InvalidParameters);
     }
     let firmware_version = clean(&body[index..index + firmware_len]);
@@ -883,6 +885,59 @@ mod flag_tests {
         assert_eq!(status.gnss_mask(), 0b0101);
         assert_eq!(status.doors_open(), 0b00011);
         assert!(!status.south() && !status.west() && !status.stopped());
+    }
+
+    #[test]
+    fn registration_supports_legacy_and_2019_layouts() {
+        let mut legacy = vec![0u8; 37];
+        legacy[0..2].copy_from_slice(&31u16.to_be_bytes());
+        legacy[2..4].copy_from_slice(&12u16.to_be_bytes());
+        legacy[4..9].copy_from_slice(b"MANUF");
+        legacy[9..29].copy_from_slice(b"MODEL-LEGACY-0000000");
+        legacy[29..36].copy_from_slice(&[0x01, 0x38, 0x00, 0x00, 0x00, 0x01, 0x23]);
+        legacy[36] = 1;
+        let parsed = parse_registration(&legacy).unwrap();
+        assert_eq!(parsed.layout, "legacy-37");
+        assert_eq!(parsed.terminal_id, "01380000000123");
+
+        let mut current = vec![0u8; 76];
+        current[0..2].copy_from_slice(&31u16.to_be_bytes());
+        current[2..4].copy_from_slice(&12u16.to_be_bytes());
+        current[4..15].copy_from_slice(b"MANUFACTURE");
+        current[15..45].copy_from_slice(b"MODEL-2019-0000000000000000000");
+        current[45..75].copy_from_slice(b"TERMINAL-2019-0000000000000000");
+        current[75] = 2;
+        let parsed = parse_registration(&current).unwrap();
+        assert_eq!(parsed.layout, "2019-table8");
+        assert_eq!(parsed.plate_color, 2);
+        assert!(parse_registration(&current[..36]).is_err());
+    }
+
+    #[test]
+    fn terminal_attributes_accept_minimal_eighty_byte_body() {
+        let mut body = vec![0u8; 80];
+        body[0..2].copy_from_slice(&7u16.to_be_bytes());
+        body[2..7].copy_from_slice(b"VENDX");
+        body[7..37].copy_from_slice(b"MODEL-000000000000000000000000");
+        body[37..67].copy_from_slice(b"TERMINAL-000000000000000000000");
+        body[77] = 0; // hardware version length
+        body[78] = 0; // firmware version length
+        body[79] = 0x0F; // GNSS
+        let parsed = parse_terminal_attributes(&body).unwrap();
+        assert_eq!(parsed.terminal_type, 7);
+        assert_eq!(parsed.gnss, Some(0x0F));
+        assert!(parse_terminal_attributes(&body[..79]).is_err());
+
+        let mut with_versions = body[..77].to_vec();
+        with_versions.push(2);
+        with_versions.extend_from_slice(b"HW");
+        with_versions.push(3);
+        with_versions.extend_from_slice(b"FW1");
+        with_versions.push(1);
+        let parsed = parse_terminal_attributes(&with_versions).unwrap();
+        assert_eq!(parsed.hardware_version, "HW");
+        assert_eq!(parsed.firmware_version, "FW1");
+        assert_eq!(parsed.gnss, Some(1));
     }
 
     #[test]
