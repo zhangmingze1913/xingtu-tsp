@@ -279,3 +279,11 @@ location_decodes_status_and_alarm_bits
 0x0107 80-byte boundary + GNSS fix
 standards-matrix 0x0104/0x0107/0x0200 updated
 ```
+
+### Round 3
+
+```text
+0x0704 data_type 0/1 validation
+location_batch_rejects_unknown_type_and_bounds
+lib baseline 306
+```

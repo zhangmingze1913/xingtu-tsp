@@ -798,6 +798,11 @@ pub fn parse_location_batch_typed(body: &[u8]) -> Result<LocationBatch, Protocol
         return Err(ProtocolError::InvalidLocation);
     }
     let data_type = body[2];
+    if data_type > 1 {
+        // 0 = normal, 1 = blind-zone supplement. Unknown item types must not
+        // be silently ingested as ordinary locations.
+        return Err(ProtocolError::InvalidLocation);
+    }
     let mut index = 3;
     let mut out = Vec::with_capacity(count.min(100));
     for _ in 0..count {
@@ -996,6 +1001,31 @@ mod flag_tests {
         assert_eq!(json["io_status"], serde_json::json!(32769));
         assert_eq!(json["analog_ad0"], serde_json::json!(100));
         assert_eq!(json["analog_ad1"], serde_json::json!(200));
+    }
+
+    #[test]
+    fn location_batch_rejects_unknown_type_and_bounds() {
+        let mut item = vec![0u8; 28];
+        item[4..8].copy_from_slice(&2u32.to_be_bytes());
+        item[8..12].copy_from_slice(&31_230_000u32.to_be_bytes());
+        item[12..16].copy_from_slice(&121_470_000u32.to_be_bytes());
+        item[22..28].copy_from_slice(&[0x26, 0x11, 0x23, 0x12, 0x00, 0x00]);
+
+        let mut body = vec![0, 1, 2];
+        body.extend_from_slice(&(item.len() as u16).to_be_bytes());
+        body.extend_from_slice(&item);
+        assert!(parse_location_batch_typed(&body).is_err());
+
+        body[2] = 0;
+        assert_eq!(parse_location_batch_typed(&body).unwrap().items.len(), 1);
+
+        let mut empty = body.clone();
+        empty[0..2].copy_from_slice(&0u16.to_be_bytes());
+        assert!(parse_location_batch_typed(&empty).is_err());
+
+        let mut too_many = body.clone();
+        too_many[0..2].copy_from_slice(&(MAX_BATCH_LOCATIONS as u16 + 1).to_be_bytes());
+        assert!(parse_location_batch_typed(&too_many).is_err());
     }
 
     #[test]
