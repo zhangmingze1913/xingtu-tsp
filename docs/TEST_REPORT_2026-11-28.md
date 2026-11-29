@@ -3,7 +3,7 @@
 ## 1. 结果
 
 ```text
-lib                    310 passed
+lib                    311 passed
 integration            48 passed
 doc tests               0 passed
 all-targets            通过
@@ -210,4 +210,4 @@ registration_supports_legacy_and_2019_layouts
 terminal_attributes_accept_minimal_eighty_byte_body
 ```
 
-修复 0x0107 最小 body 80 字节边界与 GNSS 偏移；lib 310 passed。
+修复 0x0107 最小 body 80 字节边界与 GNSS 偏移；lib 311 passed。

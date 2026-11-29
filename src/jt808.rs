@@ -185,6 +185,45 @@ pub fn allow_location_batch(phone: &str) -> bool {
     true
 }
 
+#[derive(Debug, Clone)]
+struct PendingParameterQuery {
+    ids: Vec<u32>,
+}
+
+fn pending_parameter_queries() -> &'static Mutex<HashMap<String, PendingParameterQuery>> {
+    static PENDING: OnceLock<Mutex<HashMap<String, PendingParameterQuery>>> = OnceLock::new();
+    PENDING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Remember the IDs of a 0x8106 query so a timeout sweeper can resend it.
+pub fn track_parameter_query(phone: &str, ids: Vec<u32>) {
+    if ids.is_empty() {
+        return;
+    }
+    if let Ok(mut pending) = pending_parameter_queries().lock() {
+        if pending.len() > 2048 {
+            pending.clear();
+        }
+        pending.insert(phone.to_string(), PendingParameterQuery { ids });
+    }
+}
+
+pub fn take_parameter_query(phone: &str) -> Option<Vec<u32>> {
+    pending_parameter_queries()
+        .lock()
+        .ok()?
+        .remove(phone)
+        .map(|pending| pending.ids)
+}
+
+/// A terminal response (0x0104) completes any pending 0x8106 query for the
+/// phone, even if the response serial differs from the request serial.
+pub fn clear_parameter_queries(phone: &str) {
+    if let Ok(mut pending) = pending_parameter_queries().lock() {
+        pending.remove(phone);
+    }
+}
+
 fn pending_commands() -> &'static Mutex<HashMap<String, String>> {
     static PENDING: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     PENDING.get_or_init(|| Mutex::new(HashMap::new()))
@@ -584,6 +623,17 @@ mod tests {
             assert!(allow_location_batch(phone));
         }
         assert!(!allow_location_batch(phone));
+    }
+
+    #[test]
+    fn pending_parameter_query_is_taken_once() {
+        let phone = "013800009994";
+        track_parameter_query(phone, vec![0x01, 0x02]);
+        assert_eq!(take_parameter_query(phone), Some(vec![0x01, 0x02]));
+        assert_eq!(take_parameter_query(phone), None);
+        track_parameter_query(phone, vec![0x03]);
+        clear_parameter_queries(phone);
+        assert_eq!(take_parameter_query(phone), None);
     }
 
     #[test]

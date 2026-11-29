@@ -259,11 +259,25 @@ pub async fn query_parameters(
     ensure_terminal(&state, &phone).await?;
     let body = jt808::encode_specific_parameter_query(&payload.ids)
         .map_err(|error| AppError::bad_request(format!("参数查询体错误: {error}")))?;
+    let ids = payload.ids.clone();
     let serial = send(&state, &phone, jt808::MSG_QUERY_SPECIFIC_PARAMETERS, body).await?;
+    jt808::track_parameter_query(&phone, ids);
     Ok(Json(json!({
         "serial": serial,
         "msg_id": jt808::MSG_QUERY_SPECIFIC_PARAMETERS
     })))
+}
+
+pub(crate) async fn retry_parameter_query(
+    state: &AppState,
+    phone: &str,
+    ids: Vec<u32>,
+) -> AppResult<u16> {
+    let body = jt808::encode_specific_parameter_query(&ids)
+        .map_err(|error| AppError::bad_request(format!("parameter query body: {error}")))?;
+    let serial = send(state, phone, jt808::MSG_QUERY_SPECIFIC_PARAMETERS, body).await?;
+    jt808::track_parameter_query(phone, ids);
+    Ok(serial)
 }
 
 fn decode_hex(value: &str) -> AppResult<Vec<u8>> {

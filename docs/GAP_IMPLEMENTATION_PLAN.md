@@ -315,3 +315,13 @@ u16 serial wrap skips 0 (65535 -> 1)
 serial_wraps_from_max_to_one_not_zero
 lib baseline 310
 ```
+
+
+### Round 7
+
+```text
+0x8106 pending query IDs
+0x0104 clears pending query
+maintenance auto-retries 0x8106 after timeout
+lib baseline 311
+```

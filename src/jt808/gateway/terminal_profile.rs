@@ -3,6 +3,7 @@
 use super::*;
 
 pub(super) async fn parameters(state: &AppState, frame: &Frame) -> u8 {
+    clear_parameter_queries(&frame.terminal_id);
     let params = match decode_terminal_parameters(&frame.body) {
         Ok(params) => params,
         Err(error) => {

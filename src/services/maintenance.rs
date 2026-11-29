@@ -362,25 +362,54 @@ pub(crate) fn spawn_downlink_timeout_sweeper(state: AppState) {
             }
             tracing::warn!(count = expired.len(), "JT808 downlinks timed out");
             for status in expired {
-                if status.msg_id != jt808::MSG_SET_PARAMETERS
-                    || !retried.insert(status.phone.clone())
-                {
+                if !retried.insert(status.phone.clone()) {
                     continue;
                 }
-                match crate::api::terminal_downlink::retry_latest_parameters(&state, &status.phone)
-                    .await
-                {
-                    Ok((serial, version)) => tracing::warn!(
-                        phone = %status.phone,
-                        serial,
-                        version,
-                        "JT808 parameter downlink retried after timeout"
-                    ),
-                    Err(error) => tracing::warn!(
-                        %error,
-                        phone = %status.phone,
-                        "JT808 parameter auto-retry failed"
-                    ),
+                match status.msg_id {
+                    jt808::MSG_SET_PARAMETERS => {
+                        match crate::api::terminal_downlink::retry_latest_parameters(
+                            &state,
+                            &status.phone,
+                        )
+                        .await
+                        {
+                            Ok((serial, version)) => tracing::warn!(
+                                phone = %status.phone,
+                                serial,
+                                version,
+                                "JT808 parameter downlink retried after timeout"
+                            ),
+                            Err(error) => tracing::warn!(
+                                %error,
+                                phone = %status.phone,
+                                "JT808 parameter auto-retry failed"
+                            ),
+                        }
+                    }
+                    jt808::MSG_QUERY_SPECIFIC_PARAMETERS => {
+                        let Some(ids) = jt808::take_parameter_query(&status.phone) else {
+                            continue;
+                        };
+                        match crate::api::terminal_downlink::retry_parameter_query(
+                            &state,
+                            &status.phone,
+                            ids,
+                        )
+                        .await
+                        {
+                            Ok(serial) => tracing::warn!(
+                                phone = %status.phone,
+                                serial,
+                                "JT808 parameter query retried after timeout"
+                            ),
+                            Err(error) => tracing::warn!(
+                                %error,
+                                phone = %status.phone,
+                                "JT808 parameter query auto-retry failed"
+                            ),
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
