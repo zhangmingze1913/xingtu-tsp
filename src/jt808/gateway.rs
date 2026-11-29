@@ -27,6 +27,89 @@ mod terminal_profile;
 use dispatch::process_frame;
 use location::{ingest_batch, ingest_location};
 
+const MAX_FRAGMENTED_MESSAGES: usize = 16;
+const MAX_FRAGMENT_BYTES: usize = 256 * 1024;
+const FRAGMENT_TTL: Duration = Duration::from_secs(30);
+
+/// Per-connection JT/T 808 sub-package reassembler. Kept separate from the
+/// socket loop so ordering, duplicate, TTL and memory-budget behavior can be
+/// unit tested without a TCP connection.
+#[derive(Default)]
+struct FragmentAssembler {
+    parts: HashMap<(u16, u16), Vec<Option<Vec<u8>>>>,
+    started: HashMap<(u16, u16), Instant>,
+}
+
+impl FragmentAssembler {
+    fn new() -> Self {
+        Self::default()
+    }
+
+    /// Feed one parsed frame. Returns `Some(frame)` for an unfragmented frame
+    /// or a completed message, and `None` while waiting for more fragments.
+    fn push(&mut self, frame: Frame, now: Instant) -> Option<Frame> {
+        let Some((total, index)) = frame.subpackage else {
+            return Some(frame);
+        };
+        if total == 0 || total > 64 || index == 0 || index > total {
+            return None;
+        }
+        let key = (frame.msg_id, frame.serial);
+        let stale: Vec<_> = self
+            .started
+            .iter()
+            .filter(|(_, started)| now.duration_since(**started) > FRAGMENT_TTL)
+            .map(|(key, _)| *key)
+            .collect();
+        for key in stale {
+            self.parts.remove(&key);
+            self.started.remove(&key);
+        }
+        if !self.parts.contains_key(&key) && self.parts.len() >= MAX_FRAGMENTED_MESSAGES {
+            return None;
+        }
+        let pending_bytes: usize = self
+            .parts
+            .values()
+            .flat_map(|parts| parts.iter().flatten())
+            .map(Vec::len)
+            .sum();
+        if pending_bytes + frame.body.len() > MAX_FRAGMENT_BYTES {
+            self.parts.remove(&key);
+            self.started.remove(&key);
+            return None;
+        }
+        self.started.entry(key).or_insert(now);
+        let slot = self
+            .parts
+            .entry(key)
+            .or_insert_with(|| vec![None; total as usize]);
+        if slot.len() != total as usize {
+            self.parts.remove(&key);
+            self.started.remove(&key);
+            return None;
+        }
+        // Duplicate fragment indices overwrite; retransmission is idempotent.
+        slot[(index - 1) as usize] = Some(frame.body);
+        if slot.iter().all(Option::is_some) {
+            let body = slot
+                .iter_mut()
+                .filter_map(Option::take)
+                .flatten()
+                .collect::<Vec<u8>>();
+            self.parts.remove(&key);
+            self.started.remove(&key);
+            Some(Frame {
+                body,
+                subpackage: None,
+                ..frame
+            })
+        } else {
+            None
+        }
+    }
+}
+
 pub async fn serve(state: AppState) -> crate::error::AppResult<()> {
     let listener = TcpListener::bind(&state.config.jt808_addr)
         .await
@@ -223,11 +306,7 @@ where
         }
     });
     let mut buffer: Vec<u8> = Vec::with_capacity(1024);
-    let mut fragments: HashMap<(u16, u16), Vec<Option<Vec<u8>>>> = HashMap::new();
-    let mut fragment_started: HashMap<(u16, u16), Instant> = HashMap::new();
-    let max_fragmented_messages = 16usize;
-    let max_fragment_bytes = 256 * 1024usize;
-    let fragment_ttl = Duration::from_secs(30);
+    let mut fragments = FragmentAssembler::new();
     let mut authenticated = false;
     let mut sessions: HashSet<String> = HashSet::new();
     let mut terminal_vehicles: HashMap<String, String> = HashMap::new();
@@ -300,65 +379,8 @@ where
                 }
             };
             state.metrics.jt808_frames.fetch_add(1, Ordering::Relaxed);
-            let frame = if let Some((total, index)) = frame.subpackage {
-                if total > 64 || index > total {
-                    tracing::debug!(total, index, "JT808 invalid sub-package metadata");
-                    continue;
-                }
-                let key = (frame.msg_id, frame.serial);
-                let now = Instant::now();
-                let stale: Vec<_> = fragment_started
-                    .iter()
-                    .filter(|(_, started)| now.duration_since(**started) > fragment_ttl)
-                    .map(|(key, _)| *key)
-                    .collect();
-                for key in stale {
-                    fragments.remove(&key);
-                    fragment_started.remove(&key);
-                }
-                if !fragments.contains_key(&key) && fragments.len() >= max_fragmented_messages {
-                    tracing::debug!(?key, "too many concurrent JT808 fragmented messages");
-                    continue;
-                }
-                let pending_bytes: usize = fragments
-                    .values()
-                    .flat_map(|parts| parts.iter().flatten())
-                    .map(Vec::len)
-                    .sum();
-                if pending_bytes + frame.body.len() > max_fragment_bytes {
-                    tracing::debug!("JT808 fragment memory budget exceeded");
-                    fragments.remove(&key);
-                    fragment_started.remove(&key);
-                    continue;
-                }
-                fragment_started.entry(key).or_insert(now);
-                let slot = fragments
-                    .entry(key)
-                    .or_insert_with(|| vec![None; total as usize]);
-                if slot.len() != total as usize {
-                    fragments.remove(&key);
-                    fragment_started.remove(&key);
-                    continue;
-                }
-                slot[(index - 1) as usize] = Some(frame.body);
-                if slot.iter().all(Option::is_some) {
-                    let body = slot
-                        .iter_mut()
-                        .filter_map(Option::take)
-                        .flatten()
-                        .collect::<Vec<u8>>();
-                    fragments.remove(&key);
-                    fragment_started.remove(&key);
-                    Frame {
-                        body,
-                        subpackage: None,
-                        ..frame
-                    }
-                } else {
-                    continue;
-                }
-            } else {
-                frame
+            let Some(frame) = fragments.push(frame, Instant::now()) else {
+                continue;
             };
             if let Some(response) = process_frame(
                 &state,
@@ -395,6 +417,52 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fragmented_frame(index: u16, total: u16, serial: u16, body: &[u8]) -> Frame {
+        Frame {
+            msg_id: MSG_LOCATION_REPORT,
+            terminal_id: "013800000001".to_string(),
+            serial,
+            body: body.to_vec(),
+            subpackage: Some((total, index)),
+        }
+    }
+
+    #[test]
+    fn fragment_assembler_handles_out_of_order_and_duplicates() {
+        let now = Instant::now();
+        let mut assembler = FragmentAssembler::new();
+        assert!(assembler
+            .push(fragmented_frame(2, 2, 9, b"world"), now)
+            .is_none());
+        assert!(assembler
+            .push(fragmented_frame(2, 2, 9, b"world"), now)
+            .is_none());
+        let complete = assembler
+            .push(fragmented_frame(1, 2, 9, b"hello "), now)
+            .expect("completed");
+        assert_eq!(complete.body, b"hello world");
+        assert!(complete.subpackage.is_none());
+    }
+
+    #[test]
+    fn fragment_assembler_rejects_bad_metadata_and_expires() {
+        let now = Instant::now();
+        let mut assembler = FragmentAssembler::new();
+        assert!(assembler
+            .push(fragmented_frame(0, 2, 1, b"x"), now)
+            .is_none());
+        assert!(assembler
+            .push(fragmented_frame(3, 2, 1, b"x"), now)
+            .is_none());
+        assert!(assembler
+            .push(fragmented_frame(1, 2, 7, b"old"), now)
+            .is_none());
+        let later = now + FRAGMENT_TTL + Duration::from_secs(1);
+        assert!(assembler
+            .push(fragmented_frame(2, 2, 7, b"new"), later)
+            .is_none());
+    }
 
     #[test]
     fn frame_roundtrip() {

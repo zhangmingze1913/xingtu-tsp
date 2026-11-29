@@ -267,7 +267,7 @@ cargo test --test auth --test vehicles --test standards --test storage --test cl
 当前基线：
 
 ```text
-lib 307 passed
+lib 309 passed
 integration 50 passed
 fmt clean
 clippy --all-targets clean

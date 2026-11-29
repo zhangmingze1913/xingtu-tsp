@@ -830,6 +830,7 @@ mod tests {
             "media",
         )
         .expect("archive");
+        let _spool_guard = crate::media::archive_spool::SPOOL_TEST_LOCK.lock().await;
         let dir = std::env::temp_dir().join(format!("tsp-replay-{}", uuid::Uuid::new_v4()));
         let spool = ArchiveSpool::new(&dir).expect("spool");
         spool
