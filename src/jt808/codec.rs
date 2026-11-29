@@ -455,6 +455,38 @@ fn parse_bcd_time(bytes: &[u8]) -> Result<String, ProtocolError> {
         .to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
 }
 
+/// Build a JT/T 808 sub-package frame (`0x2000` body property) with a
+/// `total/index` prefix. Used by terminals and the fragmented-gateway tests.
+pub fn build_subpackage_frame(
+    msg_id: u16,
+    terminal_id: &str,
+    serial: u16,
+    total: u16,
+    index: u16,
+    body: &[u8],
+) -> Result<Vec<u8>, ProtocolError> {
+    if total == 0 || index == 0 || index > total || body.len() + 4 > 1023 {
+        return Err(ProtocolError::BodyLengthMismatch);
+    }
+    let phone = encode_bcd_phone(terminal_id)?;
+    let packet_body_len = body.len() + 4;
+    let mut plain = Vec::with_capacity(12 + packet_body_len + 1);
+    plain.extend_from_slice(&msg_id.to_be_bytes());
+    plain.extend_from_slice(&((packet_body_len as u16) | 0x2000).to_be_bytes());
+    plain.extend_from_slice(&phone);
+    plain.extend_from_slice(&serial.to_be_bytes());
+    plain.extend_from_slice(&total.to_be_bytes());
+    plain.extend_from_slice(&index.to_be_bytes());
+    plain.extend_from_slice(body);
+    let checksum = xor_checksum(&plain);
+    plain.push(checksum);
+    let mut framed = Vec::with_capacity(plain.len() * 2 + 2);
+    framed.push(0x7e);
+    framed.extend_from_slice(&escape(&plain));
+    framed.push(0x7e);
+    Ok(framed)
+}
+
 pub fn parse_location(body: &[u8]) -> Result<LocationData, ProtocolError> {
     if body.len() < 28 {
         return Err(ProtocolError::InvalidLocation);

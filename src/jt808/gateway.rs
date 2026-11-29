@@ -429,6 +429,58 @@ mod tests {
     }
 
     #[test]
+    fn fragmented_location_body_reassembles_to_valid_location() {
+        let location = encode_location_response(
+            31.2307,
+            121.4740,
+            23.0,
+            93.0,
+            true,
+            "2026-11-26T15:01:03+08:00",
+        );
+        let half = location.len() / 2;
+        let first = parse_frame(
+            &build_subpackage_frame(
+                MSG_LOCATION_REPORT,
+                "013800000001",
+                8,
+                2,
+                1,
+                &location[..half],
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let second = parse_frame(
+            &build_subpackage_frame(
+                MSG_LOCATION_REPORT,
+                "013800000001",
+                8,
+                2,
+                2,
+                &location[half..],
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let mut assembler = FragmentAssembler::new();
+        assert!(assembler.push(first, Instant::now()).is_none());
+        let complete = assembler.push(second, Instant::now()).expect("complete");
+        assert_eq!(complete.body, location);
+        parse_location(&complete.body).expect("valid location");
+    }
+
+    #[test]
+    fn subpackage_builder_roundtrips_through_parser() {
+        let body = [1u8, 2, 3, 4, 5, 6];
+        let raw = build_subpackage_frame(MSG_LOCATION_REPORT, "013800000001", 8, 2, 2, &body[3..])
+            .expect("build");
+        let frame = parse_frame(&raw).expect("parse");
+        assert_eq!(frame.subpackage, Some((2, 2)));
+        assert_eq!(frame.body, body[3..]);
+    }
+
+    #[test]
     fn fragment_assembler_handles_out_of_order_and_duplicates() {
         let now = Instant::now();
         let mut assembler = FragmentAssembler::new();

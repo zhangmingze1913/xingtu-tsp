@@ -325,3 +325,14 @@ lib baseline 310
 maintenance auto-retries 0x8106 after timeout
 lib baseline 311
 ```
+
+
+### Round 8
+
+```text
+build_subpackage_frame
+subpackage parser/assembler unit test
+fragmented location body reassembly test
+network-level fragment test removed (unstable)
+lib baseline 313
+```
