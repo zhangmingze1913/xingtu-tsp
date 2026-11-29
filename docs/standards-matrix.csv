@@ -9,11 +9,11 @@ JT/T 808,JT/T 808-2019,0x0704,批量位置,terminal-platform,partial,jt808/codec
 JT/T 808,JT/T 808-2019,0x0201,位置查询应答,terminal-platform,done,jt808/codec.rs,unit test,无
 JT/T 808,JT/T 808-2019,0x8001,通用应答,platform-terminal,done,jt808.rs,unit test,无
 JT/T 808,JT/T 808-2019,0x8100,注册应答,platform-terminal,done,jt808.rs,unit test,无
-JT/T 808,JT/T 808-2019,0x8103,设置终端参数,platform-terminal,partial,src/api/terminal_downlink.rs,API+audit+persisted+version history+diff+retry,版本冲突/超时重试未完成
-JT/T 808,JT/T 808-2019,0x8104,查询全部参数,platform-terminal,partial,src/api/terminal_downlink.rs,API+response storage,参数差异/重试未完成
+JT/T 808,JT/T 808-2019,0x8103,设置终端参数,platform-terminal,partial,src/api/terminal_downlink.rs,API+audit+persisted+version history+diff+retry+downlink timeout detection,版本冲突/超时重试未完成
+JT/T 808,JT/T 808-2019,0x8104,查询全部参数,platform-terminal,partial,src/api/terminal_downlink.rs,API+response storage+downlink timeout detection,参数差异/重试未完成
 JT/T 808,JT/T 808-2019,0x8105,终端控制,platform-terminal,partial,src/api/terminal_downlink.rs,API+audit,flag按厂商profile
 JT/T 808,JT/T 808-2019,0x8106,查询指定参数,platform-terminal,partial,src/api/terminal_downlink.rs,API,无响应差异落库
-JT/T 808,JT/T 808-2019,0x8107,查询终端属性,platform-terminal,partial,src/api/terminal_downlink.rs,API+response storage,字段宽度待核对
+JT/T 808,JT/T 808-2019,0x8107,查询终端属性,platform-terminal,partial,src/api/terminal_downlink.rs,API+response storage+downlink timeout detection,字段宽度待核对
 JT/T 808,JT/T 808-2019,0x8201,位置查询,platform-terminal,done,src/api/terminal_downlink.rs,API,无
 JT/T 808,JT/T 808-2019,0x8202,临时跟踪,platform-terminal,partial,src/api/terminal_downlink.rs; jt808.rs,API+ACK state,跨节点状态不共享
 JT/T 808,JT/T 808-2019,0x8203,告警确认,platform-terminal,partial,jt808/control.rs; src/api/terminal_downlink.rs,unit test candidate 2+4 body,字段/厂商差异待真实样本

@@ -306,3 +306,12 @@ out-of-order/duplicate/TTL/bad metadata tests
 spool test lock made cross-module
 lib baseline 309
 ```
+
+
+### Round 6
+
+```text
+u16 serial wrap skips 0 (65535 -> 1)
+serial_wraps_from_max_to_one_not_zero
+lib baseline 310
+```

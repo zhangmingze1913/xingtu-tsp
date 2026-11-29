@@ -322,7 +322,7 @@ pub fn send_text_command(
         .get(phone)
         .map(|session| session.sender.clone())
         .ok_or_else(|| "终端未连接当前网关".to_string())?;
-    let serial = command_serial().fetch_add(1, Ordering::Relaxed);
+    let serial = next_command_serial();
     let frame = build_text_frame(phone, command, payload, serial)?;
     register_pending_command(phone, serial, command_id);
     sender
@@ -345,7 +345,7 @@ pub fn send_command(
         .get(phone)
         .map(|session| session.sender.clone())
         .ok_or_else(|| "终端未连接当前网关".to_string())?;
-    let serial = command_serial().fetch_add(1, Ordering::Relaxed);
+    let serial = next_command_serial();
     let frame = build_command_frame(phone, command, payload, serial)?;
     register_pending_command(phone, serial, command_id);
     sender
@@ -438,7 +438,7 @@ pub fn build_text_frame(
 }
 
 pub fn next_command_serial() -> u16 {
-    command_serial().fetch_add(1, Ordering::Relaxed)
+    next_serial(command_serial())
 }
 
 /// Send an arbitrary JT/T 808 downlink frame to a terminal connected to this
@@ -519,7 +519,14 @@ fn register_response(
 }
 
 fn next_serial(counter: &AtomicU16) -> u16 {
-    counter.fetch_add(1, Ordering::Relaxed)
+    let mut current = counter.load(Ordering::Relaxed);
+    loop {
+        let next = if current == u16::MAX { 1 } else { current + 1 };
+        match counter.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return next,
+            Err(actual) => current = actual,
+        }
+    }
 }
 
 /// Registration issues a fresh, non-guessable auth code. The terminal must
@@ -577,6 +584,14 @@ mod tests {
             assert!(allow_location_batch(phone));
         }
         assert!(!allow_location_batch(phone));
+    }
+
+    #[test]
+    fn serial_wraps_from_max_to_one_not_zero() {
+        let counter = AtomicU16::new(u16::MAX - 1);
+        assert_eq!(next_serial(&counter), u16::MAX);
+        assert_eq!(next_serial(&counter), 1);
+        assert_eq!(next_serial(&counter), 2);
     }
 
     #[test]
