@@ -11,9 +11,10 @@ use tokio::{
 };
 
 use super::jt809::{
-    Jt809Frame, Jt809Login, Jt809LoginResponse, Jt809Logout, MSG_LINKTEST_REQUEST,
-    MSG_LINKTEST_RESPONSE, MSG_LOGIN_REQUEST, MSG_LOGIN_RESPONSE, MSG_LOGOUT_REQUEST,
-    MSG_LOGOUT_RESPONSE,
+    Jt809Ack, Jt809BusinessEnvelope, Jt809Frame, Jt809Login, Jt809LoginResponse, Jt809Logout,
+    MSG_LINKTEST_REQUEST, MSG_LINKTEST_RESPONSE, MSG_LOGIN_REQUEST, MSG_LOGIN_RESPONSE,
+    MSG_LOGOUT_REQUEST, MSG_LOGOUT_RESPONSE, MSG_PLATFORM_ACK, MSG_UP_DYNAMIC, MSG_UP_PLATFORM,
+    MSG_UP_WARN,
 };
 
 const MAX_FRAME_BUFFER: usize = 1024 * 1024;
@@ -61,6 +62,17 @@ async fn response(stream: &mut TcpStream, msg_id: u16, sn: u32, result: u8) -> i
             tail: Vec::new(),
         }
         .encode(),
+    };
+    stream.write_all(&frame.encode()).await
+}
+
+async fn acknowledge(stream: &mut TcpStream, sn: u32, result: u8) -> io::Result<()> {
+    let frame = Jt809Frame {
+        msg_id: MSG_PLATFORM_ACK,
+        msg_sn: sn,
+        encrypt: 0,
+        compress: 0,
+        body: Jt809Ack { ack_sn: sn, result }.encode(),
     };
     stream.write_all(&frame.encode()).await
 }
@@ -123,6 +135,14 @@ async fn handle(mut stream: TcpStream) -> io::Result<()> {
                     }
                     return Ok(());
                 }
+                MSG_UP_DYNAMIC | MSG_UP_PLATFORM | MSG_UP_WARN => {
+                    let result = if Jt809BusinessEnvelope::decode(&frame.body).is_ok() {
+                        0
+                    } else {
+                        1
+                    };
+                    acknowledge(&mut stream, frame.msg_sn, result).await?;
+                }
                 _ => {
                     tracing::debug!(
                         msg_id = format!("0x{:04x}", frame.msg_id),
@@ -137,7 +157,9 @@ async fn handle(mut stream: TcpStream) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::standards::jt809::{Jt809Connection, Jt809SessionState};
+    use crate::standards::jt809::{
+        Jt809Connection, Jt809Inbound, Jt809SessionState, SUB_REALTIME_LOCATION,
+    };
     use tokio::net::TcpListener;
 
     #[tokio::test]
@@ -172,6 +194,22 @@ mod tests {
             }
         );
         let _ = sn;
+        let body = Jt809BusinessEnvelope {
+            sub_type: SUB_REALTIME_LOCATION,
+            data: vec![1, 2, 3],
+        }
+        .encode();
+        let business_sn = connection
+            .send_frame(MSG_UP_DYNAMIC, body)
+            .await
+            .expect("business");
+        match connection.receive().await.expect("business ack") {
+            Jt809Inbound::Ack(ack) => {
+                assert_eq!(ack.ack_sn, business_sn);
+                assert_eq!(ack.result, 0);
+            }
+            other => panic!("expected platform ack, got {other:?}"),
+        }
         server.abort();
         let _ = server.await;
     }
