@@ -60,3 +60,18 @@ PUT 仅 admin
 ```
 
 未命中的 org 回退部署级品牌。
+
+
+## 前端消费
+
+`web/app.js` 在 DOMContentLoaded 时请求 `/api/branding`：
+
+```text
+document.title
+登录页/侧栏品牌名
+面包屑
+--teal/--cyan 主色
+favicon
+```
+
+请求失败不阻塞登录。

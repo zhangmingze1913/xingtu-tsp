@@ -433,3 +433,12 @@ API key rotation
 old key invalid / new key valid test
 lib 319 / integration 57
 ```
+
+
+### Round 19
+
+```text
+frontend consumes /api/branding
+title/login/sidebar/breadcrumb/color/favicon
+no test-count change
+```

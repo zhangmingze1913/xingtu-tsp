@@ -2370,7 +2370,38 @@ async function handleAction(element, event) {
 
 /* ------------------------------------------------------------------- boot */
 
+
+async function applyBranding() {
+  try {
+    const response = await fetch('/api/branding', { headers: { accept: 'application/json' } });
+    if (!response.ok) return;
+    const brand = await response.json();
+    if (brand.name) {
+      document.title = `${brand.name} · TSP 智能运营平台`;
+      ['loginBrandName', 'mobileBrandName', 'sidebarBrandName'].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = brand.name;
+      });
+      const crumb = document.getElementById('crumbBrand');
+      if (crumb) crumb.textContent = `${brand.name} TSP`;
+    }
+    if (brand.primary_color) {
+      const root = document.documentElement;
+      root.style.setProperty('--teal', brand.primary_color);
+      root.style.setProperty('--teal-bright', brand.primary_color);
+      root.style.setProperty('--cyan', brand.primary_color);
+    }
+    if (brand.logo_url) {
+      const icon = document.getElementById('brandIcon');
+      if (icon) icon.href = brand.logo_url;
+    }
+  } catch (error) {
+    // Branding is optional; never block login on it.
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  applyBranding();
   startClock();
   $('#loginForm').addEventListener('submit', login);
   $('#togglePassword').addEventListener('click', () => {
