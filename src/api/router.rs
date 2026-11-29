@@ -13,7 +13,7 @@ use tower_http::{
 use super::{
     alerts, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960, geofences,
     health, integrations, media, security, telemetry, terminal_downlink, terminals, trips,
-    vehicles, ws,
+    vehicles, webhooks, ws,
 };
 use crate::{error::AppError, state::AppState};
 
@@ -24,6 +24,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api-keys", get(api_keys::list).post(api_keys::create))
         .route("/api-keys/{id}", axum::routing::delete(api_keys::revoke))
         .route("/api-keys/{id}/rotate", post(api_keys::rotate))
+        .route("/webhooks", get(webhooks::list).post(webhooks::create))
+        .route("/webhooks/{id}", axum::routing::delete(webhooks::delete))
+        .route("/webhooks/{id}/test", post(webhooks::test))
         .route("/branding/{org}", put(branding::put))
         .route("/ready", get(health::ready))
         .route("/metrics", get(cluster::metrics))

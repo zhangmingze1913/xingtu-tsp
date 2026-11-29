@@ -442,3 +442,13 @@ frontend consumes /api/branding
 title/login/sidebar/breadcrumb/color/favicon
 no test-count change
 ```
+
+
+### Round 20
+
+```text
+webhooks table + create/list/delete
+HMAC-SHA256 test delivery + 3 retries
+integration test
+lib 319 / integration 58
+```

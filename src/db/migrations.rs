@@ -217,6 +217,18 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0024_webhooks",
+            "CREATE TABLE IF NOT EXISTS webhooks (
+                 id VARCHAR(64) PRIMARY KEY,
+                 org_name VARCHAR(128) NOT NULL,
+                 url VARCHAR(512) NOT NULL,
+                 secret VARCHAR(128) NOT NULL,
+                 active INTEGER NOT NULL,
+                 created_at VARCHAR(40) NOT NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0023_api_keys",
             "CREATE TABLE IF NOT EXISTS api_keys (
                  id VARCHAR(64) PRIMARY KEY,

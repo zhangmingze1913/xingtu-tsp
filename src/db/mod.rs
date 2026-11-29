@@ -70,6 +70,7 @@ mod timeseries_reconcile;
 pub mod trips;
 pub mod users;
 pub mod vehicles;
+pub mod webhooks;
 
 mod mappers;
 pub(crate) use mappers::*;
