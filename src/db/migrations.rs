@@ -217,6 +217,21 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0023_api_keys",
+            "CREATE TABLE IF NOT EXISTS api_keys (
+                 id VARCHAR(64) PRIMARY KEY,
+                 org_name VARCHAR(128) NOT NULL,
+                 name VARCHAR(128) NOT NULL,
+                 key_hash VARCHAR(64) NOT NULL UNIQUE,
+                 prefix VARCHAR(16) NOT NULL,
+                 role VARCHAR(32) NOT NULL,
+                 created_at VARCHAR(40) NOT NULL,
+                 last_used_at VARCHAR(40) NULL,
+                 revoked_at VARCHAR(40) NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0022_org_branding",
             "CREATE TABLE IF NOT EXISTS org_branding (
                  org_name VARCHAR(128) PRIMARY KEY,

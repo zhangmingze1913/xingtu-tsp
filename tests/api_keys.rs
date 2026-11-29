@@ -14,3 +14,45 @@ async fn api_key_authenticates_service_account() {
     let (status, _) = common::request(&app, Method::GET, "/api/vehicles", None, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn admin_can_create_use_and_revoke_api_key() {
+    let (app, _state) = common::setup().await;
+    let token = common::login(&app).await;
+    let (status, created) = common::request(
+        &app,
+        Method::POST,
+        "/api/api-keys",
+        Some(&token),
+        Some(serde_json::json!({
+            "name": "ci",
+            "role": "viewer",
+            "org_name": ""
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let id = created["id"].as_str().expect("id").to_string();
+    let key = created["key"].as_str().expect("key").to_string();
+    let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &key).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, listed) =
+        common::request(&app, Method::GET, "/api/api-keys", Some(&token), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(listed["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .any(|item| item["id"] == id));
+    let (status, _) = common::request(
+        &app,
+        Method::DELETE,
+        &format!("/api/api-keys/{id}"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &key).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}

@@ -104,6 +104,25 @@ impl FromRequestParts<AppState> for AuthUser {
                     jti: format!("api-key:{}", key.name),
                 });
             }
+            let hash = digest
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>();
+            if let Some(key) = state.db.find_api_key_by_hash(&hash).await? {
+                if key.revoked_at.is_some() {
+                    return Err(AppError::unauthorized("API key revoked"));
+                }
+                if let Err(error) = state.db.touch_api_key(&key.id).await {
+                    tracing::debug!(%error, "API key last_used update failed");
+                }
+                return Ok(AuthUser {
+                    id: key.id,
+                    username: key.name,
+                    role: key.role,
+                    org_name: key.org_name,
+                    jti: format!("api-key:{}", key.prefix),
+                });
+            }
             return Err(AppError::unauthorized("invalid API key"));
         }
 

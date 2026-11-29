@@ -1,0 +1,138 @@
+//! Database-backed API keys.
+
+use sqlx::Row;
+
+use crate::{error::AppResult, util::now_iso};
+
+use super::Db;
+
+#[derive(Debug, Clone)]
+pub struct ApiKeyRecord {
+    pub id: String,
+    pub org_name: String,
+    pub name: String,
+    pub prefix: String,
+    pub role: String,
+    pub created_at: String,
+    pub last_used_at: Option<String>,
+    pub revoked_at: Option<String>,
+}
+
+impl Db {
+    pub async fn create_api_key(
+        &self,
+        org_name: &str,
+        name: &str,
+        key_hash: &str,
+        prefix: &str,
+        role: &str,
+    ) -> AppResult<String> {
+        let id = uuid::Uuid::new_v4().to_string();
+        self.query(
+            "INSERT INTO api_keys
+             (id, org_name, name, key_hash, prefix, role, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )
+        .bind(&id)
+        .bind(org_name)
+        .bind(name)
+        .bind(key_hash)
+        .bind(prefix)
+        .bind(role)
+        .bind(now_iso())
+        .execute(self.pool())
+        .await?;
+        Ok(id)
+    }
+
+    pub async fn find_api_key_by_hash(&self, key_hash: &str) -> AppResult<Option<ApiKeyRecord>> {
+        let row = self
+            .query(
+                "SELECT id, org_name, name, prefix, role, created_at, last_used_at, revoked_at
+                 FROM api_keys WHERE key_hash = ?1",
+            )
+            .bind(key_hash)
+            .fetch_optional(self.pool())
+            .await?;
+        Ok(row.map(|row| ApiKeyRecord {
+            id: row.get(0),
+            org_name: row.get(1),
+            name: row.get(2),
+            prefix: row.get(3),
+            role: row.get(4),
+            created_at: row.get(5),
+            last_used_at: row.get(6),
+            revoked_at: row.get(7),
+        }))
+    }
+
+    pub async fn list_api_keys(&self) -> AppResult<Vec<ApiKeyRecord>> {
+        let rows = self
+            .query(
+                "SELECT id, org_name, name, prefix, role, created_at, last_used_at, revoked_at
+                 FROM api_keys ORDER BY created_at DESC",
+            )
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| ApiKeyRecord {
+                id: row.get(0),
+                org_name: row.get(1),
+                name: row.get(2),
+                prefix: row.get(3),
+                role: row.get(4),
+                created_at: row.get(5),
+                last_used_at: row.get(6),
+                revoked_at: row.get(7),
+            })
+            .collect())
+    }
+
+    pub async fn touch_api_key(&self, id: &str) -> AppResult<()> {
+        self.query("UPDATE api_keys SET last_used_at = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(now_iso())
+            .execute(self.pool())
+            .await?;
+        Ok(())
+    }
+
+    pub async fn revoke_api_key(&self, id: &str) -> AppResult<bool> {
+        let result = self
+            .query("UPDATE api_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL")
+            .bind(id)
+            .bind(now_iso())
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn api_key_lifecycle_is_persisted() {
+        let db = Db::in_memory().await.expect("db");
+        let id = db
+            .create_api_key("Org", "ci", "hash", "tsp_abc", "viewer")
+            .await
+            .expect("create");
+        let key = db
+            .find_api_key_by_hash("hash")
+            .await
+            .expect("find")
+            .expect("key");
+        assert_eq!(key.id, id);
+        assert_eq!(key.role, "viewer");
+        db.touch_api_key(&id).await.expect("touch");
+        assert!(db.revoke_api_key(&id).await.expect("revoke"));
+        assert!(!db.revoke_api_key(&id).await.expect("revoke twice"));
+        let keys = db.list_api_keys().await.expect("list");
+        assert_eq!(keys.len(), 1);
+        assert!(keys[0].revoked_at.is_some());
+        assert!(keys[0].last_used_at.is_some());
+    }
+}

@@ -1,6 +1,7 @@
 //! HTTP router and transport adapters.
 
 pub mod alerts;
+pub mod api_keys;
 pub mod audit;
 pub mod auth;
 pub mod branding;

@@ -414,3 +414,13 @@ X-API-Key extractor
 API key integration test
 lib 318 / integration 55
 ```
+
+
+### Round 17
+
+```text
+api_keys table + create/list/revoke
+DB key auth with last_used
+create/use/revoke integration test
+lib 319 / integration 56
+```
