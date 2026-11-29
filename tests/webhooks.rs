@@ -37,6 +37,7 @@ async fn receiver(State(state): State<HookState>, headers: HeaderMap, body: Byte
 
 #[tokio::test]
 async fn webhook_test_delivery_is_signed_and_retried() {
+    std::env::set_var("TSP_WEBHOOK_ALLOW_PRIVATE", "1");
     let state = HookState {
         attempts: Arc::new(AtomicUsize::new(0)),
         signatures: Arc::new(Mutex::new(Vec::new())),
@@ -110,6 +111,7 @@ async fn alert_receiver(
 
 #[tokio::test]
 async fn alert_is_delivered_to_webhook() {
+    std::env::set_var("TSP_WEBHOOK_ALLOW_PRIVATE", "1");
     let state = AlertState {
         events: Arc::new(Mutex::new(Vec::new())),
     };

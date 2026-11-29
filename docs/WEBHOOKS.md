@@ -43,7 +43,8 @@ Alert 事件自动投递（EventBus 订阅）
 未持久化 delivery 记录/死信
 按车辆 org 过滤：同 org + 全局（空 org）订阅
 车辆 org 未知时只投全局订阅
-未做 SSRF 私网拦截
+SSRF 防护：拒绝 loopback/私网/链路本地/未指定/组播
+测试/内网部署可设 TSP_WEBHOOK_ALLOW_PRIVATE=1
 租户过滤尚不完整
 ```
 
@@ -52,6 +53,6 @@ Alert 事件自动投递（EventBus 订阅）
 ```text
 事件总线订阅 + 持久化 delivery
 死信/重放/签名时间戳
-SSRF 防护/域名白名单
+域名白名单/出站代理
 租户级 webhook
 ```

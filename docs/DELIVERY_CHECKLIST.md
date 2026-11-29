@@ -6,7 +6,7 @@
 
 - [x] `cargo fmt --check`
 - [x] `cargo clippy --all-targets -- -D warnings`
-- [x] `cargo test --lib`：320 passed
+- [x] `cargo test --lib`：321 passed
 - [x] 集成/协议测试：59 passed
 - [x] `cargo build --release`
 - [x] Git 工作区干净

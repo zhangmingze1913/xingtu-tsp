@@ -16,10 +16,63 @@ pub struct CreateWebhook {
     pub secret: Option<String>,
 }
 
-fn validate_url(url: &str) -> Result<(), AppError> {
+fn allow_private() -> bool {
+    std::env::var("TSP_WEBHOOK_ALLOW_PRIVATE")
+        .map(|value| matches!(value.as_str(), "1" | "true" | "on" | "yes"))
+        .unwrap_or(false)
+}
+
+fn is_forbidden(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ip) => {
+            ip.is_private()
+                || ip.is_loopback()
+                || ip.is_link_local()
+                || ip.is_unspecified()
+                || ip.is_broadcast()
+                || ip.is_multicast()
+        }
+        std::net::IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local()
+                || ip.is_multicast()
+        }
+    }
+}
+
+async fn validate_url(url: &str) -> Result<(), AppError> {
     let url = url.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) || url.len() > 512 {
-        return Err(AppError::bad_request("url must be http(s) and <=512 bytes"));
+    if url.len() > 512 {
+        return Err(AppError::bad_request("url must be <=512 bytes"));
+    }
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|_| AppError::bad_request("url must be a valid http(s) URL"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(AppError::bad_request("url must use http(s)"));
+    }
+    if allow_private() {
+        return Ok(());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| AppError::bad_request("url requires a host"))?;
+    let port = parsed.port_or_known_default().unwrap_or(443);
+    let addrs = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|_| AppError::bad_request("webhook host cannot be resolved"))?;
+    let mut resolved = false;
+    for addr in addrs {
+        resolved = true;
+        if is_forbidden(addr.ip()) {
+            return Err(AppError::bad_request(
+                "webhook host resolves to a private address",
+            ));
+        }
+    }
+    if !resolved {
+        return Err(AppError::bad_request("webhook host has no address"));
     }
     Ok(())
 }
@@ -30,7 +83,7 @@ pub async fn create(
     Json(payload): Json<CreateWebhook>,
 ) -> Result<(StatusCode, Json<Value>), AppError> {
     user.require_admin()?;
-    validate_url(&payload.url)?;
+    validate_url(&payload.url).await?;
     let secret = payload
         .secret
         .filter(|secret| !secret.trim().is_empty())
@@ -103,4 +156,19 @@ pub async fn test(
         "delivered": outcome.delivered,
         "error": outcome.error
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ssrf_blocks_loopback_and_private_ranges() {
+        assert!(is_forbidden("127.0.0.1".parse().unwrap()));
+        assert!(is_forbidden("10.0.0.1".parse().unwrap()));
+        assert!(is_forbidden("192.168.1.1".parse().unwrap()));
+        assert!(is_forbidden("169.254.1.1".parse().unwrap()));
+        assert!(is_forbidden("::1".parse().unwrap()));
+        assert!(!is_forbidden("8.8.8.8".parse().unwrap()));
+    }
 }

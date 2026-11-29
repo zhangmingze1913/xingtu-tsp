@@ -471,3 +471,12 @@ webhook alert org filtering (org + global)
 webhook_org_filter_keeps_global_hooks
 lib 320 / integration 59
 ```
+
+
+### Round 23
+
+```text
+webhook SSRF guard (loopback/private/link-local)
+TSP_WEBHOOK_ALLOW_PRIVATE escape hatch
+lib 321 / integration 59
+```
