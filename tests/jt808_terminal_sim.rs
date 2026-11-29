@@ -18,6 +18,7 @@ use xingtu_tsp::{
 };
 
 const PHONE: &str = "013800000001";
+static JT808_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn read_frame(stream: &mut TcpStream) -> Frame {
     let mut buffer = Vec::new();
@@ -85,6 +86,7 @@ async fn register_and_auth(stream: &mut TcpStream) -> String {
 
 #[tokio::test]
 async fn simulated_terminal_register_auth_heartbeat_location_reconnect() {
+    let _guard = JT808_TEST_LOCK.lock().await;
     let probe = TcpListener::bind("127.0.0.1:0").await.expect("probe bind");
     let addr = probe.local_addr().expect("probe addr");
     drop(probe);
@@ -214,6 +216,7 @@ async fn simulated_terminal_register_auth_heartbeat_location_reconnect() {
 
 #[tokio::test]
 async fn fragmented_frame_is_reassembled() {
+    let _guard = JT808_TEST_LOCK.lock().await;
     let probe = TcpListener::bind("127.0.0.1:0").await.expect("probe");
     let addr = probe.local_addr().expect("addr");
     drop(probe);
@@ -239,6 +242,88 @@ async fn fragmented_frame_is_reassembled() {
     let response = read_frame(&mut stream).await;
     assert_eq!(response.msg_id, jt808::MSG_REGISTER_RESPONSE);
     assert_eq!(response.body[2], 0, "fragmented register rejected");
+
+    server.abort();
+    let _ = server.await;
+}
+
+#[tokio::test]
+async fn fragmented_location_over_tcp_is_reassembled() {
+    let _guard = JT808_TEST_LOCK.lock().await;
+    let probe = TcpListener::bind("127.0.0.1:0").await.expect("probe");
+    let addr = probe.local_addr().expect("addr");
+    drop(probe);
+    let mut config = common::test_config();
+    config.jt808_addr = addr.to_string();
+    config.jt808_allow_plaintext = true;
+    let db = Db::in_memory().await.expect("db");
+    let state = AppState::new(config, db.clone());
+    let server = tokio::spawn(async move { jt808::serve(state).await });
+
+    let mut stream = TcpStream::connect(addr).await.expect("connect");
+    register_and_auth(&mut stream).await;
+    let vehicle = db
+        .create_vehicle(CreateVehicleRequest {
+            vin: "LSVAA2A41NX808002".to_string(),
+            plate_no: "SIM80802".to_string(),
+            model: "SIM-808".to_string(),
+            color: "white".to_string(),
+            energy_type: "EV".to_string(),
+            driver_name: "Sim Driver".to_string(),
+            driver_phone: "13600008081".to_string(),
+            org_name: "SimOrg".to_string(),
+        })
+        .await
+        .expect("vehicle");
+    let terminal = db
+        .get_terminal_by_phone(PHONE)
+        .await
+        .expect("terminal")
+        .expect("registered");
+    db.bind_terminal(&terminal.id, Some(vehicle.vehicle.id.clone()))
+        .await
+        .expect("bind");
+
+    let location = jt808::codec::encode_location_response(
+        31.2307,
+        121.4740,
+        23.0,
+        93.0,
+        true,
+        "2026-11-26T16:01:03+08:00",
+    );
+    let half = location.len() / 2;
+    let first = jt808::codec::build_subpackage_frame(
+        jt808::MSG_LOCATION_REPORT,
+        PHONE,
+        9,
+        2,
+        1,
+        &location[..half],
+    )
+    .expect("first");
+    let second = jt808::codec::build_subpackage_frame(
+        jt808::MSG_LOCATION_REPORT,
+        PHONE,
+        9,
+        2,
+        2,
+        &location[half..],
+    )
+    .expect("second");
+    stream.write_all(&second).await.expect("send second");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    stream.write_all(&first).await.expect("send first");
+    let response = read_frame(&mut stream).await;
+    assert_eq!(
+        response.body[2], 0,
+        "fragmented location response: {:?}",
+        response.body
+    );
+    assert_eq!(
+        db.count_telemetry_for(&vehicle.vehicle.id).await.unwrap(),
+        1
+    );
 
     server.abort();
     let _ = server.await;
