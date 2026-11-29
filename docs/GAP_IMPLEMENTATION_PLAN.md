@@ -383,3 +383,13 @@ GB32960 opt-in platform ACK (TSP_GB32960_PLATFORM_ACK)
 heartbeat ack test
 lib baseline 317
 ```
+
+
+### Round 14
+
+```text
+Phase 4 start: /api/branding
+TSP_BRAND_NAME/LOGO/PRIMARY_COLOR
+public branding integration test
+lib 317 / integration 52
+```

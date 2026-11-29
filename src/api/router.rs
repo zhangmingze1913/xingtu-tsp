@@ -11,14 +11,15 @@ use tower_http::{
 };
 
 use super::{
-    alerts, audit, auth, cluster, commands, dashboard, gb32960, geofences, health, integrations,
-    media, security, telemetry, terminal_downlink, terminals, trips, vehicles, ws,
+    alerts, audit, auth, branding, cluster, commands, dashboard, gb32960, geofences, health,
+    integrations, media, security, telemetry, terminal_downlink, terminals, trips, vehicles, ws,
 };
 use crate::{error::AppError, state::AppState};
 
 pub fn build_router(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(health::health))
+        .route("/branding", get(branding::get))
         .route("/ready", get(health::ready))
         .route("/metrics", get(cluster::metrics))
         .route("/cluster/status", get(cluster::status))

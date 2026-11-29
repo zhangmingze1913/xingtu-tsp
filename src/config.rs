@@ -119,6 +119,10 @@ pub struct Config {
     pub jt808_max_connections: usize,
     /// Per-connection downlink queue capacity (bounded backpressure).
     pub jt808_outbox_capacity: usize,
+    /// White-label branding served by `/api/branding`.
+    pub brand_name: String,
+    pub brand_logo_url: Option<String>,
+    pub brand_primary_color: String,
 }
 
 impl Config {
@@ -288,6 +292,17 @@ impl Config {
                 .and_then(|value| value.parse::<usize>().ok())
                 .filter(|value| *value > 0)
                 .unwrap_or(32),
+            brand_name: env::var("TSP_BRAND_NAME")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| "星途车联".to_string()),
+            brand_logo_url: env::var("TSP_BRAND_LOGO_URL")
+                .ok()
+                .filter(|value| !value.trim().is_empty()),
+            brand_primary_color: env::var("TSP_BRAND_PRIMARY_COLOR")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| "#22d3ee".to_string()),
             jt808_allowed_cidrs: env::var("TSP_JT808_ALLOWED_CIDRS")
                 .ok()
                 .map(|value| {

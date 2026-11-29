@@ -70,6 +70,9 @@ pub fn test_config() -> Config {
         jt808_allowed_cidrs: Vec::new(),
         jt808_max_connections: 10_000,
         jt808_outbox_capacity: 32,
+        brand_name: "Test TSP".to_string(),
+        brand_logo_url: None,
+        brand_primary_color: "#22d3ee".to_string(),
     }
 }
 

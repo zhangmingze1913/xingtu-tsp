@@ -74,7 +74,7 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 | 项目 | 状态 |
 | --- | --- |
 | 单元/协议测试 | 317 passed |
-| 集成测试 | 51 passed |
+| 集成测试 | 52 passed |
 | fmt / clippy | clean |
 | PostgreSQL 真实连接 | 已验证（PostGIS 16-3.4 容器） |
 | PostgreSQL 主从 | 已验证（流复制/promote smoke） |
@@ -102,3 +102,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [业界 TSP 平台功能与性能对比](INDUSTRY_TSP_COMPARISON.md)
 
 - [差距补齐实施规划](GAP_IMPLEMENTATION_PLAN.md)
+
+- [白标品牌配置](BRANDING.md)
