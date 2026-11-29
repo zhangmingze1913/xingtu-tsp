@@ -364,3 +364,13 @@ JT809 0x1200/0x1300/0x1400 envelope parse
 0x9001 platform ACK
 extended real TCP gateway test
 ```
+
+
+### Round 12
+
+```text
+GB/T 32960 0x04 logout -> mark vehicle offline + close
+0x07 heartbeat accepted without ingest
+DB offline + gateway duplex tests
+lib baseline 316
+```

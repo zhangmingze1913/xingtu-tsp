@@ -15,7 +15,13 @@ use tokio::{
 };
 use tokio_rustls::TlsAcceptor;
 
-use crate::{db::Db, standards::gb32960::Gb32960StreamDecoder, standards::gb32960_ingest::ingest};
+use crate::{
+    db::Db,
+    standards::gb32960::{
+        Gb32960Frame, Gb32960Logout, Gb32960StreamDecoder, GB32960_HEARTBEAT, GB32960_LOGOUT,
+    },
+    standards::gb32960_ingest::ingest,
+};
 
 /// Bind and serve forever on `addr`.
 pub async fn serve(addr: &str, db: Db) -> io::Result<()> {
@@ -234,6 +240,27 @@ where
                     tracing::warn!(%vin, %error, "GB/T 32960 device registry lookup failed")
                 }
             }
+            let Ok(decoded) = Gb32960Frame::decode(&frame) else {
+                continue;
+            };
+            if decoded.command == GB32960_HEARTBEAT {
+                // Heartbeat is a liveness signal for the TCP session; no
+                // telemetry payload is expected.
+                continue;
+            }
+            if decoded.command == GB32960_LOGOUT {
+                match Gb32960Logout::decode(&decoded.data) {
+                    Ok(_) => {
+                        if let Err(error) = db.mark_vehicle_offline_by_vin(&vin).await {
+                            tracing::warn!(%vin, %error, "GB/T 32960 logout offline update failed");
+                        }
+                    }
+                    Err(error) => {
+                        tracing::debug!(%vin, %error, "invalid GB/T 32960 logout body");
+                    }
+                }
+                return Ok(());
+            }
             if let Err(error) = ingest(&db, &frame).await {
                 tracing::warn!(%error, "GB/T 32960 frame rejected");
             }
@@ -249,10 +276,10 @@ where
 mod tests {
     use super::*;
     use crate::{
-        models::CreateVehicleRequest,
+        models::{CreateVehicleRequest, LocationSample},
         standards::gb32960::{
-            Gb32960Frame, Gb32960LocationData, Gb32960RealtimeData, Gb32960Section,
-            GB32960_REALTIME, SEC_LOCATION, SEC_VEHICLE,
+            Gb32960Frame, Gb32960LocationData, Gb32960Logout, Gb32960RealtimeData, Gb32960Section,
+            GB32960_HEARTBEAT, GB32960_LOGOUT, GB32960_REALTIME, SEC_LOCATION, SEC_VEHICLE,
         },
     };
     use tokio::io::{duplex, AsyncWriteExt};
@@ -354,5 +381,69 @@ mod tests {
         }
         assert_eq!(allowed, 4);
         assert!(limiter.allow_at("VIN", now + std::time::Duration::from_secs(1)));
+    }
+
+    #[tokio::test]
+    async fn heartbeat_is_ignored_and_logout_marks_offline() {
+        let db = Db::in_memory().await.expect("db");
+        let vehicle = db
+            .create_vehicle(CreateVehicleRequest {
+                vin: "LSVAA329600000004".to_string(),
+                plate_no: "沪A32964".to_string(),
+                model: "EV".to_string(),
+                color: "white".to_string(),
+                energy_type: "EV".to_string(),
+                driver_name: "Driver".to_string(),
+                driver_phone: "13800138004".to_string(),
+                org_name: "EVOrg".to_string(),
+            })
+            .await
+            .expect("vehicle");
+        db.ingest_location(LocationSample {
+            vehicle_id: vehicle.vehicle.id.clone(),
+            ts: crate::util::now_iso(),
+            lat: 31.23,
+            lon: 121.47,
+            speed: 10.0,
+            heading: 90.0,
+            ignition: true,
+            soc: Some(50.0),
+            odometer_km: None,
+            source: "gb32960-gateway-test".to_string(),
+            extra_json: None,
+        })
+        .await
+        .expect("sample");
+
+        let heartbeat = Gb32960Frame {
+            command: GB32960_HEARTBEAT,
+            response: 0,
+            vin: "LSVAA329600000004".to_string(),
+            encrypt: 0,
+            data: vec![],
+        }
+        .encode()
+        .unwrap();
+        let logout = Gb32960Logout {
+            time: [0x26, 0x11, 0x30, 0x10, 0x00, 0x00],
+            serial: 1,
+        };
+        let logout = Gb32960Frame {
+            command: GB32960_LOGOUT,
+            response: 0,
+            vin: "LSVAA329600000004".to_string(),
+            encrypt: 0,
+            data: logout.encode(),
+        }
+        .encode()
+        .unwrap();
+
+        let (mut client, server) = duplex(8192);
+        let task = tokio::spawn(handle_stream(server, db.clone()));
+        client.write_all(&heartbeat).await.unwrap();
+        client.write_all(&logout).await.unwrap();
+        task.await.unwrap().unwrap();
+        let detail = db.get_vehicle(&vehicle.vehicle.id).await.unwrap().unwrap();
+        assert_eq!(detail.state.status, "offline");
     }
 }

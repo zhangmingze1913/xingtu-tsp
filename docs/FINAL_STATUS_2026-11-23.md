@@ -386,7 +386,7 @@ tdengine::tests::rest_query_maps_rows_to_points
 验证基线：
 
 ```text
-lib                    314 passed
+lib                    316 passed
 integration            51 passed
 fmt                    clean
 clippy --all-targets   clean
