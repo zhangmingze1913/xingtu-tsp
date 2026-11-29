@@ -37,8 +37,8 @@ GB/T 32960,GB/T 32960.3-2025,header,传输头/VIN/长度,vehicle-platform,done,s
 GB/T 32960,GB/T 32960.3-2025,0x02,实时数据前20字节,vehicle-platform,partial,src/standards/gb32960.rs,unit test,电机/电池/极值/报警未实现
 GB/T 32960,GB/T 32960.3-2025,0x01,登录,vehicle-platform,partial,src/standards/gb32960.rs,unit test,无平台响应/会话
 GB/T 32960,GB/T 32960.3-2025,0x04,登出,vehicle-platform,done,src/standards/gb32960.rs; gb32960_gateway.rs,codec + VIN offline + close,平台应答未实现
-GB/T 32960,GB/T 32960.3-2025,0x07,心跳,vehicle-platform,partial,src/standards/gb32960_gateway.rs,heartbeat accepted/ignored,平台应答未实现
-GB/T 32960,GB/T 32960.3-2025,platform_ack,平台应答,platform-vehicle,missing,none,none,未实现
+GB/T 32960,GB/T 32960.3-2025,0x07,心跳,vehicle-platform,partial,src/standards/gb32960_gateway.rs,heartbeat + opt-in ack,平台登录/时钟未实现
+GB/T 32960,GB/T 32960.3-2025,platform_ack,平台应答,platform-vehicle,partial,gb32960_gateway.rs,opt-in ack 0x01,加密/真实终端联调未完成
 GB/T 32960,GB/T 32960.4-2025,conformance,一致性测试,test,missing,none,none,未实现
 JT/T 794,JT/T 794-2019,terminal,终端技术要求,device,not_applicable,none,none,需采购/检测
 JT/T 796,JT/T 796-2019,platform,平台技术要求,platform,partial,app features,none,监管接口/性能证据缺失

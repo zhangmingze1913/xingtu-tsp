@@ -374,3 +374,12 @@ GB/T 32960 0x04 logout -> mark vehicle offline + close
 DB offline + gateway duplex tests
 lib baseline 316
 ```
+
+
+### Round 13
+
+```text
+GB32960 opt-in platform ACK (TSP_GB32960_PLATFORM_ACK)
+heartbeat ack test
+lib baseline 317
+```

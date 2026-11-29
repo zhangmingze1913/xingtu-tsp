@@ -9,8 +9,9 @@ use std::{
     time::Instant,
 };
 
+use chrono::{FixedOffset, Utc};
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::TcpListener,
 };
 use tokio_rustls::TlsAcceptor;
@@ -18,7 +19,8 @@ use tokio_rustls::TlsAcceptor;
 use crate::{
     db::Db,
     standards::gb32960::{
-        Gb32960Frame, Gb32960Logout, Gb32960StreamDecoder, GB32960_HEARTBEAT, GB32960_LOGOUT,
+        Gb32960Frame, Gb32960Logout, Gb32960PlatformAck, Gb32960StreamDecoder, GB32960_HEARTBEAT,
+        GB32960_LOGOUT,
     },
     standards::gb32960_ingest::ingest,
 };
@@ -206,7 +208,57 @@ fn rate_limiter() -> Option<&'static VinRateLimiter> {
         .as_ref()
 }
 
-async fn handle_stream<S>(mut stream: S, db: Db) -> io::Result<()>
+async fn handle_stream<S>(stream: S, db: Db) -> io::Result<()>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    handle_stream_with_ack(stream, db, ack_enabled()).await
+}
+
+fn ack_enabled() -> bool {
+    std::env::var("TSP_GB32960_PLATFORM_ACK")
+        .map(|value| matches!(value.as_str(), "1" | "true" | "on" | "yes"))
+        .unwrap_or(false)
+}
+
+fn bcd_now() -> [u8; 6] {
+    let offset = FixedOffset::east_opt(8 * 3600).expect("offset");
+    let text = Utc::now()
+        .with_timezone(&offset)
+        .format("%y%m%d%H%M%S")
+        .to_string();
+    let bytes = text.as_bytes();
+    let mut out = [0u8; 6];
+    for index in 0..6 {
+        let high = bytes[index * 2] - b'0';
+        let low = bytes[index * 2 + 1] - b'0';
+        out[index] = (high << 4) | low;
+    }
+    out
+}
+
+async fn send_platform_ack<S>(stream: &mut S, frame: &Gb32960Frame) -> io::Result<()>
+where
+    S: AsyncWrite + Unpin,
+{
+    let ack = Gb32960Frame {
+        command: frame.command,
+        response: 0x01,
+        vin: frame.vin.clone(),
+        encrypt: 0,
+        data: Gb32960PlatformAck {
+            time: bcd_now(),
+            serial: 0,
+        }
+        .encode(),
+    };
+    let raw = ack
+        .encode()
+        .map_err(|error| io::Error::other(format!("GB/T 32960 ack encode: {error}")))?;
+    stream.write_all(&raw).await
+}
+
+async fn handle_stream_with_ack<S>(mut stream: S, db: Db, ack: bool) -> io::Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -246,6 +298,9 @@ where
             if decoded.command == GB32960_HEARTBEAT {
                 // Heartbeat is a liveness signal for the TCP session; no
                 // telemetry payload is expected.
+                if ack {
+                    send_platform_ack(&mut stream, &decoded).await?;
+                }
                 continue;
             }
             if decoded.command == GB32960_LOGOUT {
@@ -261,8 +316,10 @@ where
                 }
                 return Ok(());
             }
-            if let Err(error) = ingest(&db, &frame).await {
-                tracing::warn!(%error, "GB/T 32960 frame rejected");
+            match ingest(&db, &frame).await {
+                Ok(_) if ack => send_platform_ack(&mut stream, &decoded).await?,
+                Ok(_) => {}
+                Err(error) => tracing::warn!(%error, "GB/T 32960 frame rejected"),
             }
         }
         if decoder.buffered() > 1_048_576 {
@@ -282,7 +339,7 @@ mod tests {
             GB32960_HEARTBEAT, GB32960_LOGOUT, GB32960_REALTIME, SEC_LOCATION, SEC_VEHICLE,
         },
     };
-    use tokio::io::{duplex, AsyncWriteExt};
+    use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt};
 
     #[tokio::test]
     async fn tcp_stream_ingests_split_frame() {
@@ -445,5 +502,36 @@ mod tests {
         task.await.unwrap().unwrap();
         let detail = db.get_vehicle(&vehicle.vehicle.id).await.unwrap().unwrap();
         assert_eq!(detail.state.status, "offline");
+    }
+
+    #[tokio::test]
+    async fn platform_ack_is_sent_when_enabled() {
+        let db = Db::in_memory().await.expect("db");
+        let heartbeat = Gb32960Frame {
+            command: GB32960_HEARTBEAT,
+            response: 0,
+            vin: "LSVAA329600000005".to_string(),
+            encrypt: 0,
+            data: vec![],
+        }
+        .encode()
+        .unwrap();
+        let (mut client, server) = duplex(8192);
+        let task = tokio::spawn(handle_stream_with_ack(server, db, true));
+        client.write_all(&heartbeat).await.unwrap();
+        let mut response = [0u8; 256];
+        let read = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            client.read(&mut response),
+        )
+        .await
+        .expect("ack timeout")
+        .expect("read ack");
+        let ack = Gb32960Frame::decode(&response[..read]).expect("ack frame");
+        assert_eq!(ack.command, GB32960_HEARTBEAT);
+        assert_eq!(ack.response, 0x01);
+        assert_eq!(ack.vin, "LSVAA329600000005");
+        client.shutdown().await.unwrap();
+        task.await.unwrap().unwrap();
     }
 }
