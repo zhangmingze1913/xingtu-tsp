@@ -3,7 +3,7 @@
 ## 1. 结果
 
 ```text
-lib                    302 passed
+lib                    303 passed
 integration            48 passed
 doc tests               0 passed
 all-targets            通过

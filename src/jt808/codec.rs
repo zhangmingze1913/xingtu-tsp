@@ -621,6 +621,38 @@ pub fn parse_location(body: &[u8]) -> Result<LocationData, ProtocolError> {
     if let Some(value) = satellites {
         extras.insert("satellites".to_string(), serde_json::json!(value));
     }
+    // Decode the commonly used status/alarm bits alongside the raw masks.
+    // Unknown/reserved bits stay available through `alarm`/status raw values.
+    let status_bits = serde_json::json!({
+        "acc_on": status & 0x0000_0001 != 0,
+        "positioned": status & 0x0000_0002 != 0,
+        "south_latitude": status & 0x0000_0004 != 0,
+        "west_longitude": status & 0x0000_0008 != 0,
+        "stopped": status & 0x0000_0010 != 0,
+        "beidou": status & 0x0000_0020 != 0,
+        "load_on": status & 0x0000_0040 != 0,
+        "oil_circuit_cut": status & 0x0000_0080 != 0,
+        "electric_circuit_cut": status & 0x0000_0100 != 0,
+        "door_open": status & 0x0000_0200 != 0,
+    });
+    let alarm_bits = serde_json::json!({
+        "emergency": alarm & 0x0000_0001 != 0,
+        "overspeed": alarm & 0x0000_0002 != 0,
+        "fatigue": alarm & 0x0000_0004 != 0,
+        "danger": alarm & 0x0000_0008 != 0,
+        "gnss_fault": alarm & 0x0000_0010 != 0,
+        "gnss_antenna_disconnected": alarm & 0x0000_0020 != 0,
+        "gnss_antenna_short": alarm & 0x0000_0040 != 0,
+        "main_power_undervoltage": alarm & 0x0000_0080 != 0,
+        "main_power_off": alarm & 0x0000_0100 != 0,
+        "lcd_fault": alarm & 0x0000_0200 != 0,
+        "tts_fault": alarm & 0x0000_0400 != 0,
+        "camera_fault": alarm & 0x0000_0800 != 0,
+        "ic_card_fault": alarm & 0x0000_1000 != 0,
+    });
+    extras.insert("status_bits".to_string(), status_bits);
+    extras.insert("alarm_bits".to_string(), alarm_bits);
+
     let extra_json = if extras.is_empty() {
         None
     } else {
@@ -851,6 +883,34 @@ mod flag_tests {
         assert_eq!(status.gnss_mask(), 0b0101);
         assert_eq!(status.doors_open(), 0b00011);
         assert!(!status.south() && !status.west() && !status.stopped());
+    }
+
+    #[test]
+    fn location_decodes_status_and_alarm_bits() {
+        let mut body = vec![0u8; 28];
+        body[0..4].copy_from_slice(&0x0000_0003u32.to_be_bytes()); // emergency + overspeed
+        body[4..8].copy_from_slice(&0x0000_000Fu32.to_be_bytes()); // acc/position/south/west
+        body[8..12].copy_from_slice(&31_230_000u32.to_be_bytes());
+        body[12..16].copy_from_slice(&121_470_000u32.to_be_bytes());
+        body[22..28].copy_from_slice(&[0x26, 0x11, 0x23, 0x12, 0x00, 0x00]);
+        let location = parse_location(&body).unwrap();
+        assert!(location.lat < 0.0);
+        assert!(location.lon < 0.0);
+        let json: serde_json::Value =
+            serde_json::from_str(location.extra_json.as_deref().unwrap()).unwrap();
+        assert_eq!(json["status_bits"]["acc_on"], serde_json::json!(true));
+        assert_eq!(json["status_bits"]["positioned"], serde_json::json!(true));
+        assert_eq!(
+            json["status_bits"]["south_latitude"],
+            serde_json::json!(true)
+        );
+        assert_eq!(
+            json["status_bits"]["west_longitude"],
+            serde_json::json!(true)
+        );
+        assert_eq!(json["alarm_bits"]["emergency"], serde_json::json!(true));
+        assert_eq!(json["alarm_bits"]["overspeed"], serde_json::json!(true));
+        assert_eq!(json["alarm_bits"]["fatigue"], serde_json::json!(false));
     }
 
     #[test]

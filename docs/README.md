@@ -73,7 +73,7 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元/协议测试 | 302 passed |
+| 单元/协议测试 | 303 passed |
 | 集成测试 | 50 passed |
 | fmt / clippy | clean |
 | PostgreSQL 真实连接 | 已验证（PostGIS 16-3.4 容器） |
@@ -100,3 +100,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [KIRI.md](KIRI.md)
 
 - [业界 TSP 平台功能与性能对比](INDUSTRY_TSP_COMPARISON.md)
+
+- [差距补齐实施规划](GAP_IMPLEMENTATION_PLAN.md)

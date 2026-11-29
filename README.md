@@ -515,3 +515,5 @@ Archive playback is available at `/api/media/archive/playback`; run `scripts/rus
 - [Kiri 容器测试](docs/KIRI.md)
 
 - [业界 TSP 平台功能与性能对比](docs/INDUSTRY_TSP_COMPARISON.md)
+
+- [TSP 差距补齐实施规划](docs/GAP_IMPLEMENTATION_PLAN.md)
