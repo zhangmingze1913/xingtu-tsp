@@ -1,0 +1,56 @@
+# API Key 服务账号（Phase 4 起点）
+
+## 配置
+
+```text
+TSP_API_KEYS=key1:viewer:Org-A,key2:operator:Org-B
+```
+
+格式：
+
+```text
+<plain-key>:<admin|operator|viewer>:<org_name>
+```
+
+启动时只保存 SHA-256，不保存明文；日志不打印 key。
+
+## 请求
+
+```http
+GET /api/vehicles
+X-API-Key: key1
+```
+
+优先级：
+
+```text
+X-API-Key 存在 -> 匹配静态 key
+否则 Authorization: Bearer <JWT>
+```
+
+## 测试
+
+```text
+api_key_authenticates_service_account
+有效 key -> 200
+错误 key -> 401
+无凭证 -> 401
+```
+
+## 边界
+
+```text
+静态环境变量，不是数据库密钥表
+无轮换/吊销 API
+无 last_used/审计
+无按 key 限流
+```
+
+下一阶段：
+
+```text
+api_keys 表
+创建/轮换/吊销
+key hash + prefix
+last_used_at/审计/配额
+```

@@ -12,7 +12,7 @@ use tower::ServiceExt;
 use xingtu_tsp::{
     auth::hash_password,
     build_app,
-    config::{Config, TimeSeriesBackend},
+    config::{ApiKeyConfig, Config, TimeSeriesBackend},
     db::Db,
     state::AppState,
 };
@@ -73,6 +73,15 @@ pub fn test_config() -> Config {
         brand_name: "Test TSP".to_string(),
         brand_logo_url: None,
         brand_primary_color: "#22d3ee".to_string(),
+        api_keys: vec![ApiKeyConfig {
+            key_sha256: {
+                use sha2::{Digest, Sha256};
+                Sha256::digest(b"test-api-key").into()
+            },
+            name: "api-key-test".to_string(),
+            role: "viewer".to_string(),
+            org_name: String::new(),
+        }],
     }
 }
 
@@ -106,6 +115,34 @@ pub async fn request(
     } else {
         builder.body(Body::empty()).expect("request")
     };
+    let response = app.clone().oneshot(request).await.expect("response");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    let value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+    };
+    (status, value)
+}
+
+pub async fn request_api_key(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    api_key: &str,
+) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("x-api-key", api_key)
+        .body(Body::empty())
+        .expect("request");
     let response = app.clone().oneshot(request).await.expect("response");
     let status = response.status();
     let bytes = response

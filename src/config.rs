@@ -38,6 +38,14 @@ impl TimeSeriesBackend {
 }
 
 #[derive(Clone, Debug)]
+pub struct ApiKeyConfig {
+    pub key_sha256: [u8; 32],
+    pub name: String,
+    pub role: String,
+    pub org_name: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct Config {
     pub bind: String,
     /// Raw `TSP_DATABASE` value. Either a SQLite filesystem path (local
@@ -123,6 +131,33 @@ pub struct Config {
     pub brand_name: String,
     pub brand_logo_url: Option<String>,
     pub brand_primary_color: String,
+    /// Static service-account API keys parsed from `TSP_API_KEYS`.
+    pub api_keys: Vec<ApiKeyConfig>,
+}
+
+fn parse_api_keys() -> Vec<ApiKeyConfig> {
+    use sha2::{Digest, Sha256};
+    let Ok(raw) = std::env::var("TSP_API_KEYS") else {
+        return Vec::new();
+    };
+    raw.split(',')
+        .filter_map(|entry| {
+            let mut parts = entry.splitn(3, ':');
+            let key = parts.next()?.trim();
+            let role = parts.next().unwrap_or("viewer").trim();
+            let org_name = parts.next().unwrap_or("").trim();
+            if key.is_empty() || !matches!(role, "admin" | "operator" | "viewer") {
+                return None;
+            }
+            let digest: [u8; 32] = Sha256::digest(key.as_bytes()).into();
+            Some(ApiKeyConfig {
+                key_sha256: digest,
+                name: format!("api-key-{}", key.chars().take(6).collect::<String>()),
+                role: role.to_string(),
+                org_name: org_name.to_string(),
+            })
+        })
+        .collect()
 }
 
 impl Config {
@@ -303,6 +338,7 @@ impl Config {
                 .ok()
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| "#22d3ee".to_string()),
+            api_keys: parse_api_keys(),
             jt808_allowed_cidrs: env::var("TSP_JT808_ALLOWED_CIDRS")
                 .ok()
                 .map(|value| {

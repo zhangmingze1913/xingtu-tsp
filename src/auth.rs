@@ -8,6 +8,7 @@ use axum::{
 };
 use jsonwebtoken::{encode, Algorithm, Header};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::{auth_keys::JwtKeys, error::AppError, state::AppState};
 
@@ -81,6 +82,31 @@ impl FromRequestParts<AppState> for AuthUser {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        if let Some(raw_key) = parts
+            .headers
+            .get("x-api-key")
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            let digest: [u8; 32] = Sha256::digest(raw_key.as_bytes()).into();
+            if let Some(key) = state
+                .config
+                .api_keys
+                .iter()
+                .find(|key| key.key_sha256 == digest)
+            {
+                return Ok(AuthUser {
+                    id: key.name.clone(),
+                    username: key.name.clone(),
+                    role: key.role.clone(),
+                    org_name: key.org_name.clone(),
+                    jti: format!("api-key:{}", key.name),
+                });
+            }
+            return Err(AppError::unauthorized("invalid API key"));
+        }
+
         let token = parts
             .headers
             .get(AUTHORIZATION)

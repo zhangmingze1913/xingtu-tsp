@@ -226,7 +226,11 @@ pub fn build_router(state: AppState) -> Router {
             Method::DELETE,
             Method::OPTIONS,
         ])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            "x-api-key".parse().unwrap(),
+        ]);
     if !state.config.cors_origins.is_empty() {
         let origins: Vec<HeaderValue> = state
             .config
