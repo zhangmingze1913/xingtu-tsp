@@ -1,6 +1,6 @@
 use axum::{
     http::{header, HeaderValue, Method},
-    routing::{get, post},
+    routing::{get, post, put},
     Router,
 };
 use tower_http::{
@@ -20,6 +20,7 @@ pub fn build_router(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(health::health))
         .route("/branding", get(branding::get))
+        .route("/branding/{org}", put(branding::put))
         .route("/ready", get(health::ready))
         .route("/metrics", get(cluster::metrics))
         .route("/cluster/status", get(cluster::status))

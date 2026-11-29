@@ -217,6 +217,17 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0022_org_branding",
+            "CREATE TABLE IF NOT EXISTS org_branding (
+                 org_name VARCHAR(128) PRIMARY KEY,
+                 brand_name VARCHAR(128) NOT NULL,
+                 logo_url VARCHAR(512) NULL,
+                 primary_color VARCHAR(32) NOT NULL,
+                 updated_at VARCHAR(40) NOT NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0021_timeseries_reconciliations_time_index",
             "CREATE INDEX idx_timeseries_reconciliations_time
              ON timeseries_reconciliations(checked_at)",

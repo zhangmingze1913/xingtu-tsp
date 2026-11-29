@@ -53,6 +53,7 @@ use crate::error::{AppError, AppResult};
 
 pub mod alerts;
 mod auth_tokens;
+pub mod branding;
 pub mod commands;
 pub mod dashboard;
 pub mod gb32960;

@@ -36,3 +36,27 @@ tenant_branding 表 + org 维度覆盖
 管理员编辑 API
 前端启动时读取品牌
 ```
+
+
+## 组织级覆盖
+
+```http
+GET /api/branding?org=Org-A
+PUT /api/branding/Org-A
+Authorization: Bearer <admin token>
+```
+
+```json
+{"name":"Org A TSP","logo_url":"https://...","primary_color":"#112233"}
+```
+
+校验：
+
+```text
+name 1..=128
+primary_color #RRGGBB
+logo_url https:// 或 /path
+PUT 仅 admin
+```
+
+未命中的 org 回退部署级品牌。

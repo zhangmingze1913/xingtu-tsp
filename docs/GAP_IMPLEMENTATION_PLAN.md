@@ -393,3 +393,14 @@ TSP_BRAND_NAME/LOGO/PRIMARY_COLOR
 public branding integration test
 lib 317 / integration 52
 ```
+
+
+### Round 15
+
+```text
+org_branding table / DB upsert
+GET /api/branding?org=
+PUT /api/branding/{org} admin-only
+validation + 3 integration tests
+lib 318 / integration 54
+```
