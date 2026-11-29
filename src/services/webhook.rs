@@ -109,7 +109,12 @@ pub fn spawn_alert_dispatcher(state: AppState) {
                     continue;
                 }
             };
-            let hooks = match state.db.list_webhooks().await {
+            let org_name = state
+                .db
+                .vehicle_org_name(&alert.vehicle_id)
+                .await
+                .unwrap_or(None);
+            let hooks = match state.db.list_webhooks_for_org(org_name.as_deref()).await {
                 Ok(hooks) => hooks,
                 Err(error) => {
                     tracing::warn!(%error, "failed to load webhooks");

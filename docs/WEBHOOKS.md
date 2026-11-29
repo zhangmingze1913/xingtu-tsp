@@ -41,7 +41,8 @@ Alert 事件自动投递（EventBus 订阅）
 手动 test 投递
 未自动订阅 Telemetry/Command 事件
 未持久化 delivery 记录/死信
-当前对所有 active webhook 全局投递，未按 org 过滤
+按车辆 org 过滤：同 org + 全局（空 org）订阅
+车辆 org 未知时只投全局订阅
 未做 SSRF 私网拦截
 租户过滤尚不完整
 ```
