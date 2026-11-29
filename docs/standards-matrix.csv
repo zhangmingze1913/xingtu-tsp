@@ -4,7 +4,7 @@ JT/T 808,JT/T 808-2019,0x0100,终端注册,terminal-platform,partial,jt808/gatew
 JT/T 808,JT/T 808-2019,0x0102,终端鉴权,terminal-platform,done,jt808/gateway/registration.rs,unit/integration,鉴权码明文存储未改
 JT/T 808,JT/T 808-2019,0x0002,心跳,terminal-platform,done,jt808/gateway/registration.rs,unit/integration,无
 JT/T 808,JT/T 808-2019,0x0001,终端通用应答,terminal-platform,done,jt808/gateway/downlink.rs,unit/integration,无
-JT/T 808,JT/T 808-2019,0x0200,位置汇报,terminal-platform,partial,jt808/codec.rs,unit test,常见语义(含0x04/0x25/0x11/0x12/0x13)+原始TLV+截断/范围拒绝
+JT/T 808,JT/T 808-2019,0x0200,位置汇报,terminal-platform,partial,jt808/codec.rs,status/alarm bits + common TLV + raw fallback + truncation/range rejection,剩余TLV/报警位语义待补
 JT/T 808,JT/T 808-2019,0x0704,批量位置,terminal-platform,partial,jt808/codec.rs; jt808/gateway/location.rs; db/telemetry.rs,unit test+claim table+chronological sort,200条/64KB/10秒20批限流/并发claim；分片未完成
 JT/T 808,JT/T 808-2019,0x0201,位置查询应答,terminal-platform,done,jt808/codec.rs,unit test,无
 JT/T 808,JT/T 808-2019,0x8001,通用应答,platform-terminal,done,jt808.rs,unit test,无
@@ -51,3 +51,5 @@ GB/T 41871,GB/T 41871-2022,auto_data,汽车数据安全,compliance,partial,audit
 GB/T 35273,GB/T 35273-2020,pii,个人信息,compliance,partial,audit/tenant isolation,none,生命周期/导出/删除缺失
 GB/T 39786,GB/T 39786-2021,crypto,密码应用,compliance,partial,RS256/TLS/mTLS,none,国密/密钥生命周期缺失
 Local,local,platform,地方标准,platform,missing,none,none,按运营地目录适配
+JT/T 808,JT/T 808-2019,0x0104,查询终端参数应答,terminal-platform,partial,jt808/gateway/terminal_profile.rs,parameter persistence + version history + diff/retry API,参数冲突/超时重试语义待补
+JT/T 808,JT/T 808-2019,0x0107,查询终端属性应答,terminal-platform,partial,jt808/codec.rs,80-byte minimum + version fields + GNSS + raw fallback,2019字段宽度待授权全文核对

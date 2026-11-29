@@ -261,3 +261,21 @@ Kiri 单机 4vCPU/10GB 无法验证 50k/1M
 ```
 
 每个风险在对应阶段开始前确认，不以假设推进。
+
+
+## 14. 执行记录
+
+### Round 1（2026-11-29）
+
+```text
+0x0200 status_bits/alarm_bits
+location_decodes_status_and_alarm_bits
+```
+
+### Round 2
+
+```text
+0x0100 legacy/2019 tests
+0x0107 80-byte boundary + GNSS fix
+standards-matrix 0x0104/0x0107/0x0200 updated
+```
