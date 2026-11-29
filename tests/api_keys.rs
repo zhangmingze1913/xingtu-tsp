@@ -56,3 +56,34 @@ async fn admin_can_create_use_and_revoke_api_key() {
     let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &key).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn rotating_api_key_invalidates_old_key() {
+    let (app, _state) = common::setup().await;
+    let token = common::login(&app).await;
+    let (_, created) = common::request(
+        &app,
+        Method::POST,
+        "/api/api-keys",
+        Some(&token),
+        Some(serde_json::json!({"name":"rotate","role":"viewer","org_name":""})),
+    )
+    .await;
+    let id = created["id"].as_str().expect("id").to_string();
+    let old_key = created["key"].as_str().expect("key").to_string();
+    let (status, rotated) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/api-keys/{id}/rotate"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{rotated}");
+    let new_key = rotated["key"].as_str().expect("new key").to_string();
+    assert_ne!(old_key, new_key);
+    let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &old_key).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &new_key).await;
+    assert_eq!(status, StatusCode::OK);
+}

@@ -98,6 +98,21 @@ impl Db {
         Ok(())
     }
 
+    pub async fn rotate_api_key(&self, id: &str, key_hash: &str, prefix: &str) -> AppResult<bool> {
+        let result = self
+            .query(
+                "UPDATE api_keys
+                 SET key_hash = ?2, prefix = ?3, last_used_at = NULL, revoked_at = NULL
+                 WHERE id = ?1 AND revoked_at IS NULL",
+            )
+            .bind(id)
+            .bind(key_hash)
+            .bind(prefix)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn revoke_api_key(&self, id: &str) -> AppResult<bool> {
         let result = self
             .query("UPDATE api_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL")

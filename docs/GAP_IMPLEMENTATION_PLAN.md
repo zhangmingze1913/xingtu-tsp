@@ -424,3 +424,12 @@ DB key auth with last_used
 create/use/revoke integration test
 lib 319 / integration 56
 ```
+
+
+### Round 18
+
+```text
+API key rotation
+old key invalid / new key valid test
+lib 319 / integration 57
+```

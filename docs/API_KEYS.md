@@ -54,3 +54,18 @@ api_keys 表
 key hash + prefix
 last_used_at/审计/配额
 ```
+
+
+## 轮换
+
+```http
+POST /api/api-keys/{id}/rotate
+Authorization: Bearer <admin>
+```
+
+返回新明文 key（只此一次），旧 key 立即失效、last_used 清空。
+
+```text
+旧 key -> 401
+新 key -> 200
+```

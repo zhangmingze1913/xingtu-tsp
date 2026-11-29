@@ -89,3 +89,26 @@ pub async fn revoke(
     }
     Ok(Json(json!({"id": id, "revoked": true})))
 }
+
+pub async fn rotate(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    let key = format!("tsp_{}", uuid::Uuid::new_v4().simple());
+    let prefix: String = key.chars().take(12).collect();
+    if !state
+        .db
+        .rotate_api_key(&id, &hash_key(&key), &prefix)
+        .await?
+    {
+        return Err(AppError::not_found("API key not found or revoked"));
+    }
+    Ok(Json(json!({
+        "id": id,
+        "prefix": prefix,
+        "key": key,
+        "warning": "old key is invalid now; store this key"
+    })))
+}

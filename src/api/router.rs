@@ -23,6 +23,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/branding", get(branding::get))
         .route("/api-keys", get(api_keys::list).post(api_keys::create))
         .route("/api-keys/{id}", axum::routing::delete(api_keys::revoke))
+        .route("/api-keys/{id}/rotate", post(api_keys::rotate))
         .route("/branding/{org}", put(branding::put))
         .route("/ready", get(health::ready))
         .route("/metrics", get(cluster::metrics))
