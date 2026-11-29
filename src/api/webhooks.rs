@@ -5,14 +5,10 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use hmac::{Hmac, Mac};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sha2::Sha256;
 
-use crate::{auth::AuthUser, error::AppError, state::AppState};
-
-type HmacSha256 = Hmac<Sha256>;
+use crate::{auth::AuthUser, error::AppError, services, state::AppState};
 
 #[derive(Debug, Deserialize)]
 pub struct CreateWebhook {
@@ -26,16 +22,6 @@ fn validate_url(url: &str) -> Result<(), AppError> {
         return Err(AppError::bad_request("url must be http(s) and <=512 bytes"));
     }
     Ok(())
-}
-
-fn sign(secret: &str, body: &[u8]) -> String {
-    let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).expect("hmac key");
-    mac.update(body);
-    mac.finalize()
-        .into_bytes()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 pub async fn create(
@@ -110,49 +96,11 @@ pub async fn test(
         "ts": crate::util::now_iso(),
     })
     .to_string();
-    let signature = format!("sha256={}", sign(&hook.secret, body.as_bytes()));
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
-        .build()
-        .map_err(|error| AppError::internal(error.to_string()))?;
-    let mut attempts = 0u8;
-    let mut last_error = None;
-    let mut last_status = None;
-    for delay in [0u64, 200, 500] {
-        if delay > 0 {
-            tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
-        }
-        attempts += 1;
-        match client
-            .post(&hook.url)
-            .header("content-type", "application/json")
-            .header("x-tsp-signature", &signature)
-            .header("x-tsp-event", "webhook.test")
-            .body(body.clone())
-            .send()
-            .await
-        {
-            Ok(response) if response.status().is_success() => {
-                last_status = Some(response.status().as_u16());
-                return Ok(Json(json!({
-                    "attempts": attempts,
-                    "status": last_status,
-                    "delivered": true
-                })));
-            }
-            Ok(response) => {
-                last_status = Some(response.status().as_u16());
-                last_error = Some(format!("HTTP {}", response.status()));
-            }
-            Err(error) => {
-                last_error = Some(error.to_string());
-            }
-        }
-    }
+    let outcome = services::webhook::deliver(&hook, "webhook.test", &body).await;
     Ok(Json(json!({
-        "attempts": attempts,
-        "status": last_status,
-        "delivered": false,
-        "error": last_error
+        "attempts": outcome.attempts,
+        "status": outcome.status,
+        "delivered": outcome.delivered,
+        "error": outcome.error
     })))
 }

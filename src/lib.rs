@@ -30,10 +30,10 @@ pub mod models;
 mod raft;
 mod raft_log;
 mod raft_state;
-mod realtime;
+pub mod realtime;
 pub mod security;
 pub mod seed;
-mod services;
+pub mod services;
 pub mod standards;
 pub mod state;
 mod tdengine;
@@ -89,6 +89,7 @@ pub async fn run(config: Config) -> AppResult<()> {
     maintenance::spawn_offline_sweeper(state.clone());
     maintenance::spawn_retention_sweeper(state.clone());
     maintenance::spawn_downlink_timeout_sweeper(state.clone());
+    services::webhook::spawn_alert_dispatcher(state.clone());
 
     if let Ok(addr) = std::env::var("TSP_MEDIA_UDP_ADDR") {
         tokio::spawn(async move {

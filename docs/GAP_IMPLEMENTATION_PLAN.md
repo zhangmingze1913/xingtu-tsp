@@ -452,3 +452,13 @@ HMAC-SHA256 test delivery + 3 retries
 integration test
 lib 319 / integration 58
 ```
+
+
+### Round 21
+
+```text
+Alert EventBus -> webhook dispatcher
+shared signed/retry delivery service
+alert delivery integration test
+lib 319 / integration 59
+```

@@ -37,9 +37,11 @@ X-TSP-Signature: sha256=<HMAC-SHA256(body, secret)>
 ## 边界
 
 ```text
-当前只有手动 test 投递
-未自动订阅 Alert/Telemetry/Command 事件
+Alert 事件自动投递（EventBus 订阅）
+手动 test 投递
+未自动订阅 Telemetry/Command 事件
 未持久化 delivery 记录/死信
+当前对所有 active webhook 全局投递，未按 org 过滤
 未做 SSRF 私网拦截
 租户过滤尚不完整
 ```

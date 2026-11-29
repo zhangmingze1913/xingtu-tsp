@@ -228,6 +228,12 @@ impl AppState {
         Self::builder(config, db).build()
     }
 
+    /// Publish a realtime event through the same bus used by WebSocket and
+    /// cluster fanout. Intended for integration tests and internal adapters.
+    pub fn publish_realtime(&self, event: crate::realtime::RealtimeEvent) {
+        self.bus.publish(event);
+    }
+
     pub(crate) async fn is_access_revoked(&self, jti: &str) -> AppResult<bool> {
         if let Some(status) = self.revoked_tokens.status(jti) {
             return Ok(status);

@@ -13,6 +13,7 @@ use axum::{
     Router,
 };
 use serde_json::json;
+use xingtu_tsp::{models::Alert, realtime::RealtimeEvent};
 
 #[derive(Clone)]
 struct HookState {
@@ -82,4 +83,86 @@ async fn webhook_test_delivery_is_signed_and_retried() {
     let signatures = state.signatures.lock().unwrap();
     assert_eq!(signatures.len(), 3);
     assert!(signatures[0].starts_with("sha256="));
+}
+
+#[derive(Clone)]
+struct AlertState {
+    events: Arc<Mutex<Vec<(String, String)>>>,
+}
+
+async fn alert_receiver(
+    State(state): State<AlertState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> StatusCode {
+    let event = headers
+        .get("x-tsp-event")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    state
+        .events
+        .lock()
+        .unwrap()
+        .push((event, String::from_utf8_lossy(&body).to_string()));
+    StatusCode::OK
+}
+
+#[tokio::test]
+async fn alert_is_delivered_to_webhook() {
+    let state = AlertState {
+        events: Arc::new(Mutex::new(Vec::new())),
+    };
+    let receiver_app = Router::new()
+        .route("/alert", post(alert_receiver))
+        .with_state(state.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, receiver_app).await;
+    });
+
+    let (app, app_state) = common::setup().await;
+    let token = common::login(&app).await;
+    let (status, hook) = common::request(
+        &app,
+        Method::POST,
+        "/api/webhooks",
+        Some(&token),
+        Some(json!({"url": format!("http://{addr}/alert")})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{hook}");
+    xingtu_tsp::services::webhook::spawn_alert_dispatcher(app_state.clone());
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    app_state.publish_realtime(RealtimeEvent::Alert {
+        alert: Alert {
+            id: "alert-test".to_string(),
+            vehicle_id: "veh-test".to_string(),
+            alert_type: "overspeed".to_string(),
+            level: "warning".to_string(),
+            title: "Overspeed".to_string(),
+            message: "test".to_string(),
+            lat: None,
+            lon: None,
+            ts: "2026-11-30T00:00:00Z".to_string(),
+            acknowledged: false,
+            ack_by: None,
+            ack_at: None,
+            plate_no: None,
+            model: None,
+        },
+    });
+    for _ in 0..20 {
+        if !state.events.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    let events = state.events.lock().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].0, "alert");
+    assert!(events[0].1.contains("alert-test"));
 }
