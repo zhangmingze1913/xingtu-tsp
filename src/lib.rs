@@ -98,6 +98,14 @@ pub async fn run(config: Config) -> AppResult<()> {
         });
     }
 
+    if let Ok(addr) = std::env::var("TSP_JT809_ADDR") {
+        tokio::spawn(async move {
+            if let Err(error) = crate::standards::jt809_gateway::serve(&addr).await {
+                tracing::error!(%error, "JT/T 809 main-link listener stopped");
+            }
+        });
+    }
+
     if let Ok(addr) = std::env::var("TSP_GB32960_TCP_ADDR") {
         let db = state.db.clone();
         let tls = match (

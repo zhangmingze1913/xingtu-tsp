@@ -28,9 +28,9 @@ JT/T 808,JT/T 808-2019,0x8800-0x8805,多媒体/录音,platform-terminal,missing,
 JT/T 808,JT/T 808-2019,0x8900/0x8A00/0x8F00,扩展消息,platform-terminal,missing,none,none,未实现
 JT/T 808,JT/T 808-2019,encryption,2019加密报文,terminal-platform,missing,none,none,TLS/mTLS不等同协议层加密
 JT/T 809,JT/T 809-2019,envelope,0x5B/0x5D+CRC32,platform-platform,done,src/standards/jt809.rs,unit test,加解密/压缩未实现
-JT/T 809,JT/T 809-2019,login,登录体,platform-platform,partial,src/standards/jt809.rs,unit test,无握手/校验
+JT/T 809,JT/T 809-2019,login,登录体,platform-platform,partial,src/standards/jt809.rs; jt809_gateway.rs,unit test+real TCP login,无加密/完整校验
 JT/T 809,JT/T 809-2019,catalog,消息目录,platform-platform,missing,none,none,未实现
-JT/T 809,JT/T 809-2019,handshake,平台握手/登录/心跳,platform-platform,missing,none,none,未实现
+JT/T 809,JT/T 809-2019,handshake,平台握手/登录/心跳,platform-platform,partial,jt809_gateway.rs,login/logout/linktest,业务转发/监管联调未实现
 JT/T 809,JT/T 809-2019,business,定位/报警/平台ACK,platform-platform,missing,none,none,未实现
 JT/T 809,JT/T 809-2019,reliability,重连/重发/去重,platform-platform,missing,none,none,未实现
 GB/T 32960,GB/T 32960.3-2025,header,传输头/VIN/长度,vehicle-platform,done,src/standards/gb32960.rs,unit test + VIN charset,加密标志不处理

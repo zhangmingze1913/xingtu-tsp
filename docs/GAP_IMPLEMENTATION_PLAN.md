@@ -345,3 +345,13 @@ TCP out-of-order subpackage location test
 JT808 integration tests serialized to avoid global session races
 lib 313 / integration 51
 ```
+
+
+### Round 10
+
+```text
+JT809 minimal main-link gateway
+login/logout/linktest responses
+real Jt809Connection login test
+lib baseline 314
+```

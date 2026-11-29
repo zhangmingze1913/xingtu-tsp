@@ -12,3 +12,4 @@ pub mod gb32960_gateway;
 pub mod gb32960_ingest;
 pub mod jt1078;
 pub mod jt809;
+pub mod jt809_gateway;
