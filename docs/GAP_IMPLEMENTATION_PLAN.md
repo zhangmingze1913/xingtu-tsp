@@ -287,3 +287,12 @@ standards-matrix 0x0104/0x0107/0x0200 updated
 location_batch_rejects_unknown_type_and_bounds
 lib baseline 306
 ```
+
+
+### Round 4
+
+```text
+0x0104 duplicate response version dedup
+duplicate_parameter_response_does_not_bump_version
+lib baseline 307
+```

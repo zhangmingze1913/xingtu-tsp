@@ -157,6 +157,25 @@ impl Db {
         Ok(version)
     }
 
+    /// Persist a terminal 0x0104 response only when it differs from the latest
+    /// version. Duplicate/retried responses must not inflate version history.
+    pub(crate) async fn save_terminal_parameter_version_if_changed(
+        &self,
+        terminal_id: &str,
+        parameters_json: &str,
+    ) -> AppResult<Option<i64>> {
+        let latest = self.terminal_parameter_versions(terminal_id, 1).await?;
+        if latest
+            .first()
+            .is_some_and(|(_, existing, _)| existing == parameters_json)
+        {
+            return Ok(None);
+        }
+        self.save_terminal_parameter_version(terminal_id, parameters_json)
+            .await
+            .map(Some)
+    }
+
     pub(crate) async fn terminal_parameter_versions(
         &self,
         terminal_id: &str,
@@ -182,6 +201,43 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn duplicate_parameter_response_does_not_bump_version() {
+        let db = Db::in_memory().await.expect("db");
+        crate::seed::seed_if_empty(&db).await.expect("seed");
+        let terminal = db
+            .list_terminals()
+            .await
+            .expect("terminals")
+            .first()
+            .expect("terminal")
+            .terminal
+            .clone();
+        assert_eq!(
+            db.save_terminal_parameter_version_if_changed(&terminal.id, "{\"a\":1}")
+                .await
+                .expect("v1"),
+            Some(1)
+        );
+        assert_eq!(
+            db.save_terminal_parameter_version_if_changed(&terminal.id, "{\"a\":1}")
+                .await
+                .expect("duplicate"),
+            None
+        );
+        assert_eq!(
+            db.save_terminal_parameter_version_if_changed(&terminal.id, "{\"a\":2}")
+                .await
+                .expect("v2"),
+            Some(2)
+        );
+        let history = db
+            .terminal_parameter_versions(&terminal.id, 10)
+            .await
+            .expect("history");
+        assert_eq!(history.len(), 2);
+    }
 
     #[tokio::test]
     async fn parameter_versions_are_ordered() {

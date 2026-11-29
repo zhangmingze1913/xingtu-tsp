@@ -51,5 +51,5 @@ GB/T 41871,GB/T 41871-2022,auto_data,汽车数据安全,compliance,partial,audit
 GB/T 35273,GB/T 35273-2020,pii,个人信息,compliance,partial,audit/tenant isolation,none,生命周期/导出/删除缺失
 GB/T 39786,GB/T 39786-2021,crypto,密码应用,compliance,partial,RS256/TLS/mTLS,none,国密/密钥生命周期缺失
 Local,local,platform,地方标准,platform,missing,none,none,按运营地目录适配
-JT/T 808,JT/T 808-2019,0x0104,查询终端参数应答,terminal-platform,partial,jt808/gateway/terminal_profile.rs,parameter persistence + version history + diff/retry API,参数冲突/超时重试语义待补
+JT/T 808,JT/T 808-2019,0x0104,查询终端参数应答,terminal-platform,partial,jt808/gateway/terminal_profile.rs,parameter persistence + version history + diff/retry API + duplicate response no version bump,参数冲突/超时重试语义待补
 JT/T 808,JT/T 808-2019,0x0107,查询终端属性应答,terminal-platform,partial,jt808/codec.rs,80-byte minimum + version fields + GNSS + raw fallback,2019字段宽度待授权全文核对

@@ -31,7 +31,7 @@ pub(super) async fn parameters(state: &AppState, frame: &Frame) -> u8 {
     let json = serde_json::json!(values).to_string();
     if let Err(error) = state
         .db
-        .save_terminal_parameter_version(&terminal.id, &json)
+        .save_terminal_parameter_version_if_changed(&terminal.id, &json)
         .await
     {
         tracing::warn!(%error, "save parameter version failed");
