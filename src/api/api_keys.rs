@@ -52,6 +52,16 @@ pub async fn create(
         .db
         .create_api_key(org_name, name, &hash_key(&key), &prefix, role)
         .await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "api_key.create",
+            &id,
+            &format!("name={name};role={role};org={org_name}"),
+        )
+        .await?;
     Ok((
         StatusCode::CREATED,
         Json(json!({

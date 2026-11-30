@@ -166,3 +166,23 @@ DELETE /api/resellers/{parent_org}/{child_org}
 ```
 
 成功 200；不存在 404。
+
+
+## 审计
+
+API key 创建写：
+
+```text
+action=api_key.create
+target=<key id>
+detail=name=...;role=...;org=...
+```
+
+Reseller 变更写：
+
+```text
+action=reseller.assign
+target=<parent>-><child>
+```
+
+管理员可通过 `GET /api/audit?action=...` 查询。

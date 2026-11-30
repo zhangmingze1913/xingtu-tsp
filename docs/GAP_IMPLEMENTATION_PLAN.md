@@ -631,3 +631,13 @@ reseller mapping delete
 404 on missing
 lib 328 / integration 64
 ```
+
+
+### Round 40
+
+```text
+API key create audit
+reseller assign audit
+audit query integration test
+lib 328 / integration 64
+```
