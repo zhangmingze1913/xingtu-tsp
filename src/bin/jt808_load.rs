@@ -232,14 +232,18 @@ async fn terminal(
             timeout,
         )
         .await?;
-        if ack.body.get(2).copied().unwrap_or(1) != 0 {
-            // Binding propagation can lag the first location; retry once.
-            tokio::time::sleep(Duration::from_millis(200)).await;
+        for attempt in 0..3 {
+            if ack.body.get(2).copied().unwrap_or(1) == 0 {
+                break;
+            }
+            // Binding propagation and SQLite write contention can reject the
+            // first point; retry with a short backoff.
+            tokio::time::sleep(Duration::from_millis(300 * (attempt + 1))).await;
             ack = exchange(
                 &mut stream,
                 MSG_LOCATION_REPORT,
                 &phone,
-                (2000 + index) as u16,
+                (2000 + index * 4 + attempt as usize) as u16,
                 &body,
                 timeout,
             )

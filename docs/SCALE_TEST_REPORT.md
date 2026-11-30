@@ -133,7 +133,9 @@ POST /api/terminals/{phone}/bind
 结果：
 
 ```text
-ok=5 failed=0
+5 terminals / 2 locations:   ok=5 failed=0
+50 terminals / 1 location:   ok=50 failed=0
+200 terminals / 1 location:  ok=200 failed=0
 ```
 
 说明：
@@ -141,5 +143,5 @@ ok=5 failed=0
 ```text
 验证了 provisioning + 位置入库链路
 不是 20k/50k/1M
-绑定传播偶发首点拒绝，已加一次 200ms 重试
+绑定传播/SQLite 写锁偶发首点拒绝，已加 3 次退避重试（300/600/900ms）
 ```

@@ -260,3 +260,12 @@ create vehicle + bind + 2x 0x0200
 5/5 succeeded (SQLite local)
 location retry after binding propagation
 ```
+
+
+### Round 16
+
+```text
+5/5, 50/50, 200/200 provisioning full-chain
+3 location retries after first-point rejection
+SQLite local evidence, not 20k/50k
+```
