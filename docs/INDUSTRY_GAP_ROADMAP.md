@@ -199,3 +199,12 @@ lib 332 / integration 67
 location_rejects_truncated_tlv_header
 lib 333 / integration 67
 ```
+
+
+### Round 10
+
+```text
+0x0200/0x0201 27-byte reject, 28-byte accept
+encode_location_response roundtrip
+lib 334 / integration 67
+```

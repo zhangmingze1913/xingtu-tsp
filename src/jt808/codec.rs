@@ -1129,6 +1129,29 @@ mod flag_tests {
     }
 
     #[test]
+    fn location_requires_full_fixed_header_and_roundtrips_response() {
+        assert!(parse_location(&[0u8; 27]).is_err());
+        let mut body = vec![0u8; 28];
+        body[4..8].copy_from_slice(&2u32.to_be_bytes());
+        body[8..12].copy_from_slice(&31_230_000u32.to_be_bytes());
+        body[12..16].copy_from_slice(&121_470_000u32.to_be_bytes());
+        body[22..28].copy_from_slice(&[0x26, 0x11, 0x30, 0x10, 0x00, 0x00]);
+        assert!(parse_location(&body).is_ok());
+
+        let response = encode_location_response(
+            31.2304,
+            121.4737,
+            20.0,
+            90.0,
+            true,
+            "2026-11-30T12:00:00+08:00",
+        );
+        let parsed = parse_location(&response).expect("0x0201 response body");
+        assert!((parsed.lat - 31.2304).abs() < 1e-6);
+        assert!((parsed.lon - 121.4737).abs() < 1e-6);
+    }
+
+    #[test]
     fn location_rejects_truncated_tlv_header() {
         let mut body = vec![0u8; 28];
         body[22..28].copy_from_slice(&[0x26, 0x11, 0x30, 0x10, 0x00, 0x00]);
