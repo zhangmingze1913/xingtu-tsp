@@ -69,6 +69,16 @@ impl Db {
         Ok(AssignReseller::Created)
     }
 
+    pub async fn remove_reseller(&self, parent_org: &str, child_org: &str) -> AppResult<bool> {
+        let result = self
+            .query("DELETE FROM resellers WHERE parent_org = ?1 AND child_org = ?2")
+            .bind(parent_org)
+            .bind(child_org)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn list_resellers(&self) -> AppResult<Vec<(String, String)>> {
         let rows = self
             .query("SELECT parent_org, child_org FROM resellers ORDER BY parent_org, child_org")

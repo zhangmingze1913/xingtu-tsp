@@ -28,6 +28,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/usage/org", get(api_keys::org_usage))
         .route("/usage/reseller/{parent}", get(api_keys::reseller_usage))
         .route("/resellers", get(resellers::list).post(resellers::assign))
+        .route(
+            "/resellers/{parent}/{child}",
+            axum::routing::delete(resellers::remove),
+        )
         .route("/webhooks", get(webhooks::list).post(webhooks::create))
         .route("/webhooks/{id}", axum::routing::delete(webhooks::delete))
         .route("/webhooks/{id}/test", post(webhooks::test))

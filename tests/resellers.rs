@@ -71,3 +71,36 @@ async fn reseller_mapping_is_admin_only_and_unique() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn reseller_mapping_can_be_deleted() {
+    let (app, _state) = common::setup().await;
+    let token = common::login(&app).await;
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/resellers",
+        Some(&token),
+        Some(json!({"parent_org":"Partner","child_org":"Org-A"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, _) = common::request(
+        &app,
+        Method::DELETE,
+        "/api/resellers/Partner/Org-A",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = common::request(
+        &app,
+        Method::DELETE,
+        "/api/resellers/Partner/Org-A",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

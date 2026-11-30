@@ -6,8 +6,8 @@
 ## 1. 验证结果
 
 ```text
-lib                    263 passed
-integration            63 passed
+lib                    264 passed
+integration            64 passed
 fmt                    clean
 clippy                 clean
 ```
@@ -228,8 +228,8 @@ NotApplicable    7
 验证：
 
 ```text
-lib                    263 passed
-integration            63 passed
+lib                    264 passed
+integration            64 passed
 fmt                    clean
 clippy -D warnings     clean
 cluster                3 nodes healthy
@@ -387,7 +387,7 @@ tdengine::tests::rest_query_maps_rows_to_points
 
 ```text
 lib                    328 passed
-integration            63 passed
+integration            64 passed
 fmt                    clean
 clippy --all-targets   clean
 YAML/JSON              20 files parsed

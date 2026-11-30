@@ -157,3 +157,12 @@ Authorization: Bearer <admin>
 ```
 
 仅估算，不是结算账单。
+
+
+## 删除 Reseller 映射
+
+```http
+DELETE /api/resellers/{parent_org}/{child_org}
+```
+
+成功 200；不存在 404。

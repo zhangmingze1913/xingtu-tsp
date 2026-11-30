@@ -622,3 +622,12 @@ reseller child usage rollup
 estimated reseller cost
 lib 328 / integration 63
 ```
+
+
+### Round 39
+
+```text
+reseller mapping delete
+404 on missing
+lib 328 / integration 64
+```

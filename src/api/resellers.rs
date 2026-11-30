@@ -56,3 +56,17 @@ pub async fn assign(
         )),
     }
 }
+
+pub async fn remove(
+    State(state): State<AppState>,
+    user: AuthUser,
+    axum::extract::Path((parent, child)): axum::extract::Path<(String, String)>,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    if !state.db.remove_reseller(&parent, &child).await? {
+        return Err(AppError::not_found("reseller mapping not found"));
+    }
+    Ok(Json(
+        json!({"parent_org": parent, "child_org": child, "deleted": true}),
+    ))
+}
