@@ -43,7 +43,8 @@ Alert 事件自动投递（EventBus 订阅）
 未自动订阅 Telemetry/Command 事件
 delivery 记录持久化（delivered/failed/attempts/error）
 GET /api/webhooks/{id}/deliveries 查询最近 50 条
-无自动死信重放
+后台每 60s 自动重放一次失败投递（最多一次，标记 replayed_at）
+手动 replay 仍可用
 按车辆 org 过滤：同 org + 全局（空 org）订阅
 车辆 org 未知时只投全局订阅
 SSRF 防护：拒绝 loopback/私网/链路本地/未指定/组播

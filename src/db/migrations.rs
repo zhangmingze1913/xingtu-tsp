@@ -232,6 +232,16 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0026_webhook_delivery_next_attempt",
+            "ALTER TABLE webhook_deliveries ADD COLUMN next_attempt_at VARCHAR(40) NULL",
+        )
+        .await?;
+        self.apply_migration(
+            "0027_webhook_delivery_replayed_at",
+            "ALTER TABLE webhook_deliveries ADD COLUMN replayed_at VARCHAR(40) NULL",
+        )
+        .await?;
+        self.apply_migration(
             "0024_webhooks",
             "CREATE TABLE IF NOT EXISTS webhooks (
                  id VARCHAR(64) PRIMARY KEY,

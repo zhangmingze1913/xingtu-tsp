@@ -200,6 +200,45 @@ pub fn spawn_alert_dispatcher(state: AppState) {
     });
 }
 
+/// Retry failed deliveries once per minute. Each failed delivery is replayed
+/// at most once automatically; manual replay remains available after that.
+pub fn spawn_dead_letter_retrier(state: AppState) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            let due = match state.db.due_failed_webhook_deliveries(20).await {
+                Ok(due) => due,
+                Err(error) => {
+                    tracing::warn!(%error, "failed to load webhook dead letters");
+                    continue;
+                }
+            };
+            for delivery in due {
+                let Some(hook) = state.db.webhook(&delivery.webhook_id).await.ok().flatten() else {
+                    let _ = state.db.mark_delivery_replayed(&delivery.id).await;
+                    continue;
+                };
+                let outcome = deliver(&hook, &delivery.event, &delivery.payload).await;
+                if let Err(error) = state
+                    .db
+                    .record_webhook_delivery(
+                        &hook.id,
+                        &delivery.event,
+                        &delivery.payload,
+                        outcome.delivered,
+                        outcome.attempts,
+                        outcome.error.as_deref(),
+                    )
+                    .await
+                {
+                    tracing::warn!(%error, "failed to record automatic webhook replay");
+                }
+                let _ = state.db.mark_delivery_replayed(&delivery.id).await;
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

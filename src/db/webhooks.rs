@@ -142,8 +142,9 @@ impl Db {
         let error = last_error.map(|error| error.chars().take(500).collect::<String>());
         self.query(
             "INSERT INTO webhook_deliveries
-             (id, webhook_id, event, payload, status, attempts, last_error, created_at, delivered_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             (id, webhook_id, event, payload, status, attempts, last_error, created_at,
+              delivered_at, next_attempt_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         )
         .bind(&id)
         .bind(webhook_id)
@@ -154,6 +155,11 @@ impl Db {
         .bind(error)
         .bind(now.clone())
         .bind(if delivered { Some(now.clone()) } else { None })
+        .bind(if delivered {
+            None
+        } else {
+            Some((chrono::Utc::now() + chrono::Duration::seconds(60)).to_rfc3339())
+        })
         .execute(self.pool())
         .await?;
         Ok(id)
@@ -212,6 +218,49 @@ impl Db {
                 delivered_at: row.get(8),
             })
             .collect())
+    }
+
+    pub async fn due_failed_webhook_deliveries(
+        &self,
+        limit: i64,
+    ) -> AppResult<Vec<WebhookDelivery>> {
+        let now = now_iso();
+        let rows = self
+            .query(
+                "SELECT id, webhook_id, event, payload, status, attempts, last_error,
+                        created_at, delivered_at
+                 FROM webhook_deliveries
+                 WHERE status = 'failed' AND replayed_at IS NULL
+                   AND (next_attempt_at IS NULL OR next_attempt_at <= ?1)
+                 ORDER BY created_at ASC LIMIT ?2",
+            )
+            .bind(now)
+            .bind(limit.clamp(1, 100))
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| WebhookDelivery {
+                id: row.get(0),
+                webhook_id: row.get(1),
+                event: row.get(2),
+                payload: row.get(3),
+                status: row.get(4),
+                attempts: row.get(5),
+                last_error: row.get(6),
+                created_at: row.get(7),
+                delivered_at: row.get(8),
+            })
+            .collect())
+    }
+
+    pub async fn mark_delivery_replayed(&self, id: &str) -> AppResult<()> {
+        self.query("UPDATE webhook_deliveries SET replayed_at = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(now_iso())
+            .execute(self.pool())
+            .await?;
+        Ok(())
     }
 
     pub async fn delete_webhook(&self, id: &str) -> AppResult<bool> {
@@ -273,5 +322,43 @@ mod tests {
         assert_eq!(rows[0].status, "failed");
         assert_eq!(rows[0].attempts, 3);
         assert_eq!(rows[0].last_error.as_deref(), Some("HTTP 500"));
+    }
+
+    #[tokio::test]
+    async fn failed_delivery_becomes_due_and_is_marked_replayed() {
+        let db = Db::in_memory().await.expect("db");
+        let hook = db
+            .create_webhook("Org", "https://example/hook", "secret")
+            .await
+            .expect("hook");
+        let delivery = db
+            .record_webhook_delivery(&hook, "alert", "{}", false, 3, Some("HTTP 500"))
+            .await
+            .expect("delivery");
+        assert!(db
+            .due_failed_webhook_deliveries(10)
+            .await
+            .expect("due")
+            .is_empty());
+        db.query("UPDATE webhook_deliveries SET next_attempt_at = NULL WHERE id = ?1")
+            .bind(&delivery)
+            .execute(db.pool())
+            .await
+            .expect("due now");
+        assert_eq!(
+            db.due_failed_webhook_deliveries(10)
+                .await
+                .expect("due")
+                .len(),
+            1
+        );
+        db.mark_delivery_replayed(&delivery)
+            .await
+            .expect("mark replayed");
+        assert!(db
+            .due_failed_webhook_deliveries(10)
+            .await
+            .expect("due after")
+            .is_empty());
     }
 }

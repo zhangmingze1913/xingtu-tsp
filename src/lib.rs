@@ -90,6 +90,7 @@ pub async fn run(config: Config) -> AppResult<()> {
     maintenance::spawn_retention_sweeper(state.clone());
     maintenance::spawn_downlink_timeout_sweeper(state.clone());
     services::webhook::spawn_alert_dispatcher(state.clone());
+    services::webhook::spawn_dead_letter_retrier(state.clone());
 
     if let Ok(addr) = std::env::var("TSP_MEDIA_UDP_ADDR") {
         tokio::spawn(async move {

@@ -220,6 +220,7 @@ pub async fn replay(
         ));
     }
     let outcome = services::webhook::deliver(&hook, &delivery.event, &delivery.payload).await;
+    state.db.mark_delivery_replayed(&delivery.id).await?;
     let new_id = state
         .db
         .record_webhook_delivery(

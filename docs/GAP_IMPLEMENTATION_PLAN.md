@@ -519,3 +519,13 @@ webhook delivery-time DNS re-resolve and IP pinning
 private target rejection test
 lib 323 / integration 60
 ```
+
+
+### Round 28
+
+```text
+automatic dead-letter retry (60s, once)
+next_attempt_at/replayed_at
+due/mark DB test
+lib 324 / integration 60
+```
