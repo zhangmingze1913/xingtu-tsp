@@ -641,3 +641,14 @@ reseller assign audit
 audit query integration test
 lib 328 / integration 64
 ```
+
+
+### Round 41
+
+```text
+api_key rotate/revoke audit
+webhook create/delete audit
+reseller remove audit
+audit assertions
+lib 328 / integration 64
+```

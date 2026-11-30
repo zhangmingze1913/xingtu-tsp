@@ -99,6 +99,16 @@ pub async fn create(
         .db
         .create_webhook(&user.org_name, payload.url.trim(), &secret)
         .await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "webhook.create",
+            &id,
+            &format!("org={};url={}", user.org_name, payload.url.trim()),
+        )
+        .await?;
     Ok((
         StatusCode::CREATED,
         Json(json!({
@@ -133,6 +143,16 @@ pub async fn delete(
     if !state.db.delete_webhook(&id).await? {
         return Err(AppError::not_found("webhook not found"));
     }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "webhook.delete",
+            &id,
+            "",
+        )
+        .await?;
     Ok(Json(json!({"id": id, "deleted": true})))
 }
 

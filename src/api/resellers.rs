@@ -78,6 +78,16 @@ pub async fn remove(
     if !state.db.remove_reseller(&parent, &child).await? {
         return Err(AppError::not_found("reseller mapping not found"));
     }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "reseller.remove",
+            &format!("{parent}->{child}"),
+            "",
+        )
+        .await?;
     Ok(Json(
         json!({"parent_org": parent, "child_org": child, "deleted": true}),
     ))

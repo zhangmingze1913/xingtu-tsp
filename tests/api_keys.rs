@@ -94,6 +94,16 @@ async fn admin_can_create_use_and_revoke_api_key() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
+    let (status, audit) = common::request(
+        &app,
+        Method::GET,
+        "/api/audit?action=api_key.revoke",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{audit}");
+    assert!(!audit["items"].as_array().expect("items").is_empty());
     let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &key).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }

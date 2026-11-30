@@ -103,4 +103,14 @@ async fn reseller_mapping_can_be_deleted() {
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, audit) = common::request(
+        &app,
+        Method::GET,
+        "/api/audit?action=reseller.remove",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{audit}");
+    assert!(!audit["items"].as_array().expect("items").is_empty());
 }

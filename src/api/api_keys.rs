@@ -103,6 +103,16 @@ pub async fn revoke(
     if !revoked {
         return Err(AppError::not_found("API key not found or already revoked"));
     }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "api_key.revoke",
+            &id,
+            "",
+        )
+        .await?;
     Ok(Json(json!({"id": id, "revoked": true})))
 }
 
@@ -121,6 +131,16 @@ pub async fn rotate(
     {
         return Err(AppError::not_found("API key not found or revoked"));
     }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "api_key.rotate",
+            &id,
+            "",
+        )
+        .await?;
     Ok(Json(json!({
         "id": id,
         "prefix": prefix,

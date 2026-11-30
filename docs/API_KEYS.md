@@ -170,19 +170,27 @@ DELETE /api/resellers/{parent_org}/{child_org}
 
 ## 审计
 
-API key 创建写：
+API key 创建/轮换/吊销写：
 
 ```text
-action=api_key.create
+action=api_key.create | api_key.rotate | api_key.revoke
 target=<key id>
 detail=name=...;role=...;org=...
 ```
 
-Reseller 变更写：
+Reseller 分配/删除写：
 
 ```text
-action=reseller.assign
+action=reseller.assign | reseller.remove
 target=<parent>-><child>
 ```
 
 管理员可通过 `GET /api/audit?action=...` 查询。
+
+
+Webhook 创建/删除写：
+
+```text
+action=webhook.create | webhook.delete
+target=<webhook id>
+```
