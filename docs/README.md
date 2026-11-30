@@ -114,3 +114,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [实施审计](IMPLEMENTATION_AUDIT.md)
 
 - [业界差距补齐规划](INDUSTRY_GAP_ROADMAP.md)
+
+- [OpenAPI 3.1 契约](openapi.json)

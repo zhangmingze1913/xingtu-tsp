@@ -125,3 +125,13 @@ unknown TLV raw fallback retained
 fixed_length_tlvs_reject_wrong_length
 lib 330 / integration 65
 ```
+
+
+### Round 2
+
+```text
+OpenAPI 3.1 contract (docs/openapi.json)
+GET /api/openapi.json
+openapi_contract_is_served
+lib 330 / integration 66
+```

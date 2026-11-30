@@ -12,7 +12,7 @@ use tower_http::{
 
 use super::{
     alerts, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960, geofences,
-    health, integrations, media, orgs, resellers, security, telemetry, terminal_downlink,
+    health, integrations, media, openapi, orgs, resellers, security, telemetry, terminal_downlink,
     terminals, trips, vehicles, webhooks, ws,
 };
 use crate::{error::AppError, state::AppState};
@@ -20,6 +20,7 @@ use crate::{error::AppError, state::AppState};
 pub fn build_router(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(health::health))
+        .route("/openapi.json", get(openapi::spec))
         .route("/branding", get(branding::get))
         .route("/api-keys", get(api_keys::list).post(api_keys::create))
         .route("/api-keys/{id}", axum::routing::delete(api_keys::revoke))

@@ -623,3 +623,8 @@ implementation: done | partial | missing | not_applicable
 ```
 
 未知 category/implementation 返回 400。
+
+
+## OpenAPI
+
+`GET /api/openapi.json`，源文件 `docs/openapi.json`。
