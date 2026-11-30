@@ -58,6 +58,7 @@ fn phone_for(start_index: usize, index: usize) -> String {
     format!("99000{:07}", start_index + index)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn terminal(
     address: String,
     start_index: usize,

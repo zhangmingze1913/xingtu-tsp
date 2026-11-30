@@ -163,3 +163,12 @@ jt808_load TSP_LOAD_LOCATIONS / interval
 0x0200 location reports after auth
 default off preserves existing semantics
 ```
+
+
+### Round 6
+
+```text
+0x11/0x12/0x13 event TLV strict lengths
+overspeed/area/route semantic test
+lib 331 / integration 67
+```

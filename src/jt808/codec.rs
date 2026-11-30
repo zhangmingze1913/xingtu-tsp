@@ -541,6 +541,9 @@ pub fn parse_location(body: &[u8]) -> Result<LocationData, ProtocolError> {
         let fixed_len = match id {
             0x01 | 0x04 | 0x25 => Some(4),
             0x02 | 0x03 | 0x06 => Some(2),
+            0x11 => Some(5),
+            0x12 => Some(6),
+            0x13 => Some(8),
             0x30 | 0x31 => Some(1),
             _ => None,
         };
@@ -1088,6 +1091,27 @@ mod flag_tests {
     }
 
     #[test]
+    fn location_exposes_overspeed_area_route_events() {
+        let mut body = vec![0u8; 28];
+        body[22..28].copy_from_slice(&[0x26, 0x11, 0x30, 0x10, 0x00, 0x00]);
+        body.extend_from_slice(&[0x11, 0x05, 0x01, 0x00, 0x00, 0x00, 0x2A]);
+        body.extend_from_slice(&[0x12, 0x06, 0x02, 0x00, 0x00, 0x00, 0x2B, 0x01]);
+        body.extend_from_slice(&[0x13, 0x08, 0x03, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x3C, 0x00]);
+        let location = parse_location(&body).unwrap();
+        let json: serde_json::Value =
+            serde_json::from_str(location.extra_json.as_deref().unwrap()).unwrap();
+        assert_eq!(json["overspeed_area_type"], 1);
+        assert_eq!(json["overspeed_area_id"], 42);
+        assert_eq!(json["area_event_type"], 2);
+        assert_eq!(json["area_id"], 43);
+        assert_eq!(json["area_direction"], 1);
+        assert_eq!(json["route_time_type"], 3);
+        assert_eq!(json["route_id"], 44);
+        assert_eq!(json["route_time_seconds"], 60);
+        assert_eq!(json["route_time_result"], 0);
+    }
+
+    #[test]
     fn fixed_length_tlvs_reject_wrong_length() {
         let mut base = vec![0u8; 28];
         base[22..28].copy_from_slice(&[0x26, 0x11, 0x30, 0x10, 0x00, 0x00]);
@@ -1100,6 +1124,9 @@ mod flag_tests {
             (0x25, 3),
             (0x30, 2),
             (0x31, 2),
+            (0x11, 4),
+            (0x12, 5),
+            (0x13, 7),
         ] {
             let mut body = base.clone();
             body.push(id);
