@@ -538,6 +538,15 @@ pub fn parse_location(body: &[u8]) -> Result<LocationData, ProtocolError> {
             return Err(ProtocolError::InvalidLocation);
         }
         let value = &body[index..index + len];
+        let fixed_len = match id {
+            0x01 | 0x04 | 0x25 => Some(4),
+            0x02 | 0x03 | 0x06 => Some(2),
+            0x30 | 0x31 => Some(1),
+            _ => None,
+        };
+        if fixed_len.is_some_and(|expected| len != expected) {
+            return Err(ProtocolError::InvalidLocation);
+        }
         match id {
             0x01 if len >= 4 => {
                 let raw = u32::from_be_bytes([value[0], value[1], value[2], value[3]]);
@@ -1076,6 +1085,34 @@ mod flag_tests {
         let mut trailing = body.clone();
         trailing.push(0xFF);
         assert!(parse_location_batch_typed(&trailing).is_err());
+    }
+
+    #[test]
+    fn fixed_length_tlvs_reject_wrong_length() {
+        let mut base = vec![0u8; 28];
+        base[22..28].copy_from_slice(&[0x26, 0x11, 0x30, 0x10, 0x00, 0x00]);
+        for (id, len) in [
+            (0x01u8, 3usize),
+            (0x02, 1),
+            (0x03, 1),
+            (0x04, 3),
+            (0x06, 1),
+            (0x25, 3),
+            (0x30, 2),
+            (0x31, 2),
+        ] {
+            let mut body = base.clone();
+            body.push(id);
+            body.push(len as u8);
+            body.extend(std::iter::repeat_n(0u8, len));
+            assert!(
+                parse_location(&body).is_err(),
+                "TLV 0x{id:02X} with len {len} should be rejected"
+            );
+        }
+        let mut valid = base;
+        valid.extend_from_slice(&[0x31, 0x01, 0x0C]);
+        assert_eq!(parse_location(&valid).unwrap().satellite_count(), Some(12));
     }
 
     #[test]
