@@ -379,6 +379,32 @@ async fn fragmented_location_over_tcp_is_reassembled() {
         db.count_telemetry_for(&vehicle.vehicle.id).await.unwrap(),
         4
     );
+    let retry_first = jt808::codec::build_subpackage_frame(
+        jt808::MSG_LOCATION_BATCH,
+        PHONE,
+        11,
+        2,
+        1,
+        &batch[..half],
+    )
+    .expect("retry first");
+    let retry_second = jt808::codec::build_subpackage_frame(
+        jt808::MSG_LOCATION_BATCH,
+        PHONE,
+        11,
+        2,
+        2,
+        &batch[half..],
+    )
+    .expect("retry second");
+    stream.write_all(&retry_first).await.expect("retry first");
+    stream.write_all(&retry_second).await.expect("retry second");
+    let response = read_frame(&mut stream).await;
+    assert_eq!(response.body[2], 0, "duplicate fragmented batch rejected");
+    assert_eq!(
+        db.count_telemetry_for(&vehicle.vehicle.id).await.unwrap(),
+        4
+    );
 
     server.abort();
     let _ = server.await;

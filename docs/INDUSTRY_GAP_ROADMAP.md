@@ -172,3 +172,12 @@ default off preserves existing semantics
 overspeed/area/route semantic test
 lib 331 / integration 67
 ```
+
+
+### Round 7
+
+```text
+duplicate fragmented 0x0704 batch retransmission
+telemetry stays 4 (no duplicates)
+matrix updated
+```
