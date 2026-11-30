@@ -23,7 +23,8 @@ POST   /api/webhooks/{id}/test
 
 ```text
 X-TSP-Event: webhook.test
-X-TSP-Signature: sha256=<HMAC-SHA256(body, secret)>
+X-TSP-Timestamp: <unix-seconds>
+X-TSP-Signature: sha256=<HMAC-SHA256(timestamp + "." + body, secret)>
 ```
 
 重试：

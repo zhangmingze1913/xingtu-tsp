@@ -16,8 +16,9 @@ pub struct DeliveryOutcome {
     pub error: Option<String>,
 }
 
-fn sign(secret: &str, body: &[u8]) -> String {
+fn sign(secret: &str, timestamp: i64, body: &[u8]) -> String {
     let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).expect("hmac key");
+    mac.update(format!("{timestamp}.").as_bytes());
     mac.update(body);
     format!(
         "sha256={}",
@@ -30,7 +31,8 @@ fn sign(secret: &str, body: &[u8]) -> String {
 }
 
 pub async fn deliver(hook: &WebhookRecord, event: &str, payload: &str) -> DeliveryOutcome {
-    let signature = sign(&hook.secret, payload.as_bytes());
+    let timestamp = chrono::Utc::now().timestamp();
+    let signature = sign(&hook.secret, timestamp, payload.as_bytes());
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(5))
         .build()
@@ -57,6 +59,7 @@ pub async fn deliver(hook: &WebhookRecord, event: &str, payload: &str) -> Delive
             .post(&hook.url)
             .header("content-type", "application/json")
             .header("x-tsp-signature", &signature)
+            .header("x-tsp-timestamp", timestamp.to_string())
             .header("x-tsp-event", event)
             .body(payload.to_string())
             .send()

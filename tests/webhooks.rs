@@ -19,6 +19,8 @@ use xingtu_tsp::{models::Alert, realtime::RealtimeEvent};
 struct HookState {
     attempts: Arc<AtomicUsize>,
     signatures: Arc<Mutex<Vec<String>>>,
+    timestamps: Arc<Mutex<Vec<String>>>,
+    bodies: Arc<Mutex<Vec<String>>>,
 }
 
 async fn receiver(State(state): State<HookState>, headers: HeaderMap, body: Bytes) -> StatusCode {
@@ -26,6 +28,14 @@ async fn receiver(State(state): State<HookState>, headers: HeaderMap, body: Byte
     if let Some(signature) = headers.get("x-tsp-signature").and_then(|v| v.to_str().ok()) {
         state.signatures.lock().unwrap().push(signature.to_string());
     }
+    if let Some(timestamp) = headers.get("x-tsp-timestamp").and_then(|v| v.to_str().ok()) {
+        state.timestamps.lock().unwrap().push(timestamp.to_string());
+    }
+    state
+        .bodies
+        .lock()
+        .unwrap()
+        .push(String::from_utf8_lossy(&body).to_string());
     let payload: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
     assert_eq!(payload["event"], "webhook.test");
     if state.attempts.load(Ordering::SeqCst) <= 2 {
@@ -41,6 +51,8 @@ async fn webhook_test_delivery_is_signed_and_retried() {
     let state = HookState {
         attempts: Arc::new(AtomicUsize::new(0)),
         signatures: Arc::new(Mutex::new(Vec::new())),
+        timestamps: Arc::new(Mutex::new(Vec::new())),
+        bodies: Arc::new(Mutex::new(Vec::new())),
     };
     let receiver_app = Router::new()
         .route("/hook", post(receiver))
@@ -81,12 +93,36 @@ async fn webhook_test_delivery_is_signed_and_retried() {
     assert_eq!(result["attempts"], 3);
     assert_eq!(result["delivered"], true);
     assert_eq!(state.attempts.load(Ordering::SeqCst), 3);
-    let first_signature = {
+    let (first_signature, first_timestamp, first_body) = {
         let signatures = state.signatures.lock().unwrap();
+        let timestamps = state.timestamps.lock().unwrap();
+        let bodies = state.bodies.lock().unwrap();
         assert_eq!(signatures.len(), 3);
-        signatures[0].clone()
+        assert_eq!(timestamps.len(), 3);
+        (
+            signatures[0].clone(),
+            timestamps[0].clone(),
+            bodies[0].clone(),
+        )
     };
     assert!(first_signature.starts_with("sha256="));
+    assert!(first_timestamp.parse::<i64>().is_ok());
+    let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(
+        hook["secret"].as_str().expect("secret").as_bytes(),
+    )
+    .expect("hmac");
+    use hmac::Mac as _;
+    mac.update(format!("{first_timestamp}.").as_bytes());
+    mac.update(first_body.as_bytes());
+    let expected = format!(
+        "sha256={}",
+        mac.finalize()
+            .into_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    );
+    assert_eq!(first_signature, expected);
     let (status, deliveries) = common::request(
         &app,
         Method::GET,

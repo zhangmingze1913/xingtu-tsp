@@ -500,3 +500,13 @@ only failed status allowed
 new delivery record
 lib 322 / integration 60
 ```
+
+
+### Round 26
+
+```text
+webhook X-TSP-Timestamp
+signature covers timestamp.body
+receiver-side HMAC verification test
+lib 322 / integration 60
+```
