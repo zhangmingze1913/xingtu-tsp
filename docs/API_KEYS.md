@@ -194,3 +194,28 @@ Webhook 创建/删除写：
 action=webhook.create | webhook.delete | webhook.test | webhook.replay
 target=<webhook id>
 ```
+
+
+## 组织集成配置清理
+
+```http
+DELETE /api/orgs/{org}
+Authorization: Bearer <admin>
+```
+
+删除：
+
+```text
+API key + usage
+Webhook + deliveries
+org_branding
+reseller 映射（parent/child）
+```
+
+不删除：
+
+```text
+vehicles / users / telemetry / alerts
+```
+
+返回各类清理行数；写 audit `org.purge`。

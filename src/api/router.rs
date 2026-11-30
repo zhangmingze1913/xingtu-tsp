@@ -12,8 +12,8 @@ use tower_http::{
 
 use super::{
     alerts, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960, geofences,
-    health, integrations, media, resellers, security, telemetry, terminal_downlink, terminals,
-    trips, vehicles, webhooks, ws,
+    health, integrations, media, orgs, resellers, security, telemetry, terminal_downlink,
+    terminals, trips, vehicles, webhooks, ws,
 };
 use crate::{error::AppError, state::AppState};
 
@@ -28,6 +28,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/usage/org", get(api_keys::org_usage))
         .route("/usage/reseller/{parent}", get(api_keys::reseller_usage))
         .route("/resellers", get(resellers::list).post(resellers::assign))
+        .route("/orgs/{org}", axum::routing::delete(orgs::purge))
         .route(
             "/resellers/{parent}/{child}",
             axum::routing::delete(resellers::remove),
