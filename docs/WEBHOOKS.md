@@ -12,7 +12,7 @@ POST   /api/webhooks/{id}/test
 创建：
 
 ```json
-{"url":"https://example.com/hook","secret":"${TSP_WEBHOOK_SECRET}"}
+{"url":"https://example.com/hook","secret":"optional"}
 ```
 
 返回 secret 仅一次；未提供则生成 `whsec_...`。

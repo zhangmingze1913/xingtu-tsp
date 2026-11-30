@@ -22,8 +22,7 @@ data:
   # Smoke only: no TLS Secret is mounted, so allow plaintext JT808.
   TSP_JT808_ALLOW_PLAINTEXT: "true"
   TSP_POSTGIS_ENABLED: "false"
-  # Smoke only; set from a Secret for any shared environment.
-  TSP_JWT_SECRET: ""
+  TSP_JWT_SECRET: "k8s-smoke-secret-change-me"
   TSP_JWT_ACCESS_TTL_MINUTES: "15"
   TSP_RUSTFS_ARCHIVE: "false"
   TSP_TIMESERIES_BACKEND: "postgres"

@@ -12,7 +12,7 @@ param(
     [string]$Url = 'http://127.0.0.1:8090',
     [string]$Token = '',
     [string]$Username = 'admin',
-    [string]$Password = $env:TSP_ADMIN_PASSWORD,
+    [string]$Password = 'admin123',
     [string]$OutFile = 'reconciliations.csv',
     [string]$OrgName = '',
     [string]$VehicleId = '',

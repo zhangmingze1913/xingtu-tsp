@@ -8,7 +8,7 @@
 
 | 账号 | 密码 | 角色 | 能力 |
 | --- | --- | --- | --- |
-| `admin` | `TSP_ADMIN_PASSWORD` | 管理员 | 全部组织、全部写操作 |
+| `admin` | `admin123` | 管理员 | 全部组织、全部写操作 |
 | `operator` | `operator123` | 运营 | 本组织写操作 |
 | `viewer` | `viewer123` | 只读 | 本组织只读 |
 
@@ -87,7 +87,7 @@ GET /api/vehicles/{id}/trajectory/export
 POST /api/auth/login
 Content-Type: application/json
 
-{"username":"admin","password":"${TSP_ADMIN_PASSWORD}"}
+{"username":"admin","password":"admin123"}
 ```
 
 返回 `access_token`、`refresh_token`。后续请求：

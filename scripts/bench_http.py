@@ -50,7 +50,7 @@ async def run_scale(label, username, org, prefix, concurrency, count):
         login_started = time.perf_counter()
         response = await client.post(
             BASE + "/api/auth/login",
-            json={"username": username, "password": os.environ["TSP_ADMIN_PASSWORD"]},
+            json={"username": username, "password": "admin123"},
             timeout=30,
         )
         response.raise_for_status()
