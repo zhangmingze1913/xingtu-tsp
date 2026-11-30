@@ -108,3 +108,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [API Key 服务账号](API_KEYS.md)
 
 - [Webhook](WEBHOOKS.md)
+
+- [规模验证报告](SCALE_TEST_REPORT.md)

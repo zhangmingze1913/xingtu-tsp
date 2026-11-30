@@ -539,3 +539,13 @@ per-org webhook quota
 409 on exceeded
 lib 324 / integration 61
 ```
+
+
+### Round 30
+
+```text
+Phase 5 environment audit: Kiri 2 vCPU / 10 GiB
+20k single-node evidence recorded
+50k/100k/1M marked external distributed environment
+docs/SCALE_TEST_REPORT.md
+```
