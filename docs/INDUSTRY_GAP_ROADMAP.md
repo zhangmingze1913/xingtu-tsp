@@ -145,3 +145,12 @@ lib 330 / integration 66
 matrix updated
 integration 66
 ```
+
+
+### Round 4
+
+```text
+OpenAPI path/router consistency test
+all documented paths/methods return non-404
+lib 330 / integration 67
+```
