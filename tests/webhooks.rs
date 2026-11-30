@@ -81,9 +81,24 @@ async fn webhook_test_delivery_is_signed_and_retried() {
     assert_eq!(result["attempts"], 3);
     assert_eq!(result["delivered"], true);
     assert_eq!(state.attempts.load(Ordering::SeqCst), 3);
-    let signatures = state.signatures.lock().unwrap();
-    assert_eq!(signatures.len(), 3);
-    assert!(signatures[0].starts_with("sha256="));
+    let first_signature = {
+        let signatures = state.signatures.lock().unwrap();
+        assert_eq!(signatures.len(), 3);
+        signatures[0].clone()
+    };
+    assert!(first_signature.starts_with("sha256="));
+    let (status, deliveries) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/webhooks/{id}/deliveries"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{deliveries}");
+    assert_eq!(deliveries["items"].as_array().expect("items").len(), 1);
+    assert_eq!(deliveries["items"][0]["status"], "delivered");
+    assert_eq!(deliveries["items"][0]["attempts"], 3);
 }
 
 #[derive(Clone)]

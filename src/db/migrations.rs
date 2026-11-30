@@ -217,6 +217,21 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0025_webhook_deliveries",
+            "CREATE TABLE IF NOT EXISTS webhook_deliveries (
+                 id VARCHAR(64) PRIMARY KEY,
+                 webhook_id VARCHAR(64) NOT NULL,
+                 event VARCHAR(64) NOT NULL,
+                 payload TEXT NOT NULL,
+                 status VARCHAR(16) NOT NULL,
+                 attempts INTEGER NOT NULL,
+                 last_error VARCHAR(512) NULL,
+                 created_at VARCHAR(40) NOT NULL,
+                 delivered_at VARCHAR(40) NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0024_webhooks",
             "CREATE TABLE IF NOT EXISTS webhooks (
                  id VARCHAR(64) PRIMARY KEY,

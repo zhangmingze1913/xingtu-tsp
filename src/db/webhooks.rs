@@ -16,6 +16,19 @@ pub struct WebhookRecord {
     pub created_at: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct WebhookDelivery {
+    pub id: String,
+    pub webhook_id: String,
+    pub event: String,
+    pub payload: String,
+    pub status: String,
+    pub attempts: i64,
+    pub last_error: Option<String>,
+    pub created_at: String,
+    pub delivered_at: Option<String>,
+}
+
 impl Db {
     pub async fn create_webhook(
         &self,
@@ -114,6 +127,70 @@ impl Db {
         }))
     }
 
+    pub async fn record_webhook_delivery(
+        &self,
+        webhook_id: &str,
+        event: &str,
+        payload: &str,
+        delivered: bool,
+        attempts: u8,
+        last_error: Option<&str>,
+    ) -> AppResult<String> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = now_iso();
+        let status = if delivered { "delivered" } else { "failed" };
+        let error = last_error.map(|error| error.chars().take(500).collect::<String>());
+        self.query(
+            "INSERT INTO webhook_deliveries
+             (id, webhook_id, event, payload, status, attempts, last_error, created_at, delivered_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        )
+        .bind(&id)
+        .bind(webhook_id)
+        .bind(event)
+        .bind(payload)
+        .bind(status)
+        .bind(i64::from(attempts))
+        .bind(error)
+        .bind(now.clone())
+        .bind(if delivered { Some(now.clone()) } else { None })
+        .execute(self.pool())
+        .await?;
+        Ok(id)
+    }
+
+    pub async fn list_webhook_deliveries(
+        &self,
+        webhook_id: &str,
+        limit: i64,
+    ) -> AppResult<Vec<WebhookDelivery>> {
+        let rows = self
+            .query(
+                "SELECT id, webhook_id, event, payload, status, attempts, last_error,
+                        created_at, delivered_at
+                 FROM webhook_deliveries WHERE webhook_id = ?1
+                 ORDER BY created_at DESC LIMIT ?2",
+            )
+            .bind(webhook_id)
+            .bind(limit.clamp(1, 100))
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| WebhookDelivery {
+                id: row.get(0),
+                webhook_id: row.get(1),
+                event: row.get(2),
+                payload: row.get(3),
+                status: row.get(4),
+                attempts: row.get(5),
+                last_error: row.get(6),
+                created_at: row.get(7),
+                delivered_at: row.get(8),
+            })
+            .collect())
+    }
+
     pub async fn delete_webhook(&self, id: &str) -> AppResult<bool> {
         let result = self
             .query("DELETE FROM webhooks WHERE id = ?1")
@@ -154,5 +231,24 @@ mod tests {
         assert!(!b.iter().any(|hook| hook.url.contains("a/hook")));
         let all = db.list_webhooks_for_org(None).await.expect("all");
         assert_eq!(all.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn failed_delivery_is_recorded_for_dead_letter_review() {
+        let db = Db::in_memory().await.expect("db");
+        let hook = db
+            .create_webhook("Org", "https://example/hook", "secret")
+            .await
+            .expect("hook");
+        let id = db
+            .record_webhook_delivery(&hook, "alert", "{\"x\":1}", false, 3, Some("HTTP 500"))
+            .await
+            .expect("delivery");
+        assert!(!id.is_empty());
+        let rows = db.list_webhook_deliveries(&hook, 10).await.expect("list");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].status, "failed");
+        assert_eq!(rows[0].attempts, 3);
+        assert_eq!(rows[0].last_error.as_deref(), Some("HTTP 500"));
     }
 }

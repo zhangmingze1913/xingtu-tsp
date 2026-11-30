@@ -123,6 +123,20 @@ pub fn spawn_alert_dispatcher(state: AppState) {
             };
             for hook in hooks.into_iter().filter(|hook| hook.active) {
                 let outcome = deliver(&hook, "alert", &payload).await;
+                if let Err(error) = state
+                    .db
+                    .record_webhook_delivery(
+                        &hook.id,
+                        "alert",
+                        &payload,
+                        outcome.delivered,
+                        outcome.attempts,
+                        outcome.error.as_deref(),
+                    )
+                    .await
+                {
+                    tracing::warn!(%error, webhook = %hook.id, "failed to record webhook delivery");
+                }
                 if !outcome.delivered {
                     tracing::warn!(
                         webhook = %hook.id,

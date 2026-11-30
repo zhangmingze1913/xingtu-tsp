@@ -40,7 +40,9 @@ X-TSP-Signature: sha256=<HMAC-SHA256(body, secret)>
 Alert 事件自动投递（EventBus 订阅）
 手动 test 投递
 未自动订阅 Telemetry/Command 事件
-未持久化 delivery 记录/死信
+delivery 记录持久化（delivered/failed/attempts/error）
+GET /api/webhooks/{id}/deliveries 查询最近 50 条
+无自动死信重放
 按车辆 org 过滤：同 org + 全局（空 org）订阅
 车辆 org 未知时只投全局订阅
 SSRF 防护：拒绝 loopback/私网/链路本地/未指定/组播

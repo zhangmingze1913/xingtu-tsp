@@ -150,11 +150,48 @@ pub async fn test(
     })
     .to_string();
     let outcome = services::webhook::deliver(&hook, "webhook.test", &body).await;
+    if let Err(error) = state
+        .db
+        .record_webhook_delivery(
+            &hook.id,
+            "webhook.test",
+            &body,
+            outcome.delivered,
+            outcome.attempts,
+            outcome.error.as_deref(),
+        )
+        .await
+    {
+        tracing::warn!(%error, webhook = %hook.id, "failed to record webhook delivery");
+    }
     Ok(Json(json!({
         "attempts": outcome.attempts,
         "status": outcome.status,
         "delivered": outcome.delivered,
         "error": outcome.error
+    })))
+}
+
+pub async fn deliveries(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    if state.db.webhook(&id).await?.is_none() {
+        return Err(AppError::not_found("webhook not found"));
+    }
+    let rows = state.db.list_webhook_deliveries(&id, 50).await?;
+    Ok(Json(json!({
+        "items": rows.into_iter().map(|row| json!({
+            "id": row.id,
+            "event": row.event,
+            "status": row.status,
+            "attempts": row.attempts,
+            "last_error": row.last_error,
+            "created_at": row.created_at,
+            "delivered_at": row.delivered_at,
+        })).collect::<Vec<_>>()
     })))
 }
 

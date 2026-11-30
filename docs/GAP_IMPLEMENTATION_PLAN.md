@@ -480,3 +480,13 @@ webhook SSRF guard (loopback/private/link-local)
 TSP_WEBHOOK_ALLOW_PRIVATE escape hatch
 lib 321 / integration 59
 ```
+
+
+### Round 24
+
+```text
+webhook_deliveries persistence
+GET /api/webhooks/{id}/deliveries
+failed delivery dead-letter record test
+lib 322 / integration 59
+```
