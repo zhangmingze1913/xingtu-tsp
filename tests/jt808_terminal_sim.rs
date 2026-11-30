@@ -325,6 +325,61 @@ async fn fragmented_location_over_tcp_is_reassembled() {
         1
     );
 
+    let batch = batch_body(&[
+        jt808::codec::encode_location_response(
+            31.2308,
+            121.4741,
+            24.0,
+            94.0,
+            true,
+            "2026-11-26T16:02:00+08:00",
+        ),
+        jt808::codec::encode_location_response(
+            31.2309,
+            121.4742,
+            25.0,
+            95.0,
+            true,
+            "2026-11-26T16:02:01+08:00",
+        ),
+        jt808::codec::encode_location_response(
+            31.2310,
+            121.4743,
+            26.0,
+            96.0,
+            true,
+            "2026-11-26T16:02:02+08:00",
+        ),
+    ]);
+    let half = batch.len() / 2;
+    let first = jt808::codec::build_subpackage_frame(
+        jt808::MSG_LOCATION_BATCH,
+        PHONE,
+        10,
+        2,
+        1,
+        &batch[..half],
+    )
+    .expect("batch first");
+    let second = jt808::codec::build_subpackage_frame(
+        jt808::MSG_LOCATION_BATCH,
+        PHONE,
+        10,
+        2,
+        2,
+        &batch[half..],
+    )
+    .expect("batch second");
+    stream.write_all(&second).await.expect("send batch second");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    stream.write_all(&first).await.expect("send batch first");
+    let response = read_frame(&mut stream).await;
+    assert_eq!(response.body[2], 0, "fragmented batch rejected");
+    assert_eq!(
+        db.count_telemetry_for(&vehicle.vehicle.id).await.unwrap(),
+        4
+    );
+
     server.abort();
     let _ = server.await;
 }

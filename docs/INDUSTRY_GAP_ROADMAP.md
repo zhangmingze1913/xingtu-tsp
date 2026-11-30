@@ -135,3 +135,13 @@ GET /api/openapi.json
 openapi_contract_is_served
 lib 330 / integration 66
 ```
+
+
+### Round 3
+
+```text
+0x0704 fragmented over real TCP (2 out-of-order subpackages)
+3 batch points ingest once; total telemetry 4
+matrix updated
+integration 66
+```
