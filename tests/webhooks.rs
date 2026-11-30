@@ -286,3 +286,29 @@ async fn failed_delivery_can_be_replayed() {
     .await;
     assert_eq!(after["items"].as_array().expect("items").len(), 2);
 }
+
+#[tokio::test]
+async fn webhook_quota_is_enforced_per_org() {
+    std::env::set_var("TSP_WEBHOOK_ALLOW_PRIVATE", "1");
+    let (app, _state) = common::setup().await;
+    let token = common::login(&app).await;
+    let body = json!({"url": "https://example.com/hook"});
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/webhooks",
+        Some(&token),
+        Some(body.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/webhooks",
+        Some(&token),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+}

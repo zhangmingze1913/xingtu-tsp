@@ -40,6 +40,12 @@ pub async fn create(
         return Err(AppError::bad_request("role must be admin/operator/viewer"));
     }
     let org_name = payload.org_name.as_deref().unwrap_or("").trim();
+    if state.db.count_api_keys_for_org(org_name).await? >= state.config.max_api_keys_per_org as i64
+    {
+        return Err(AppError::conflict(
+            "API key quota exceeded for organization",
+        ));
+    }
     let key = format!("tsp_{}", uuid::Uuid::new_v4().simple());
     let prefix: String = key.chars().take(12).collect();
     let id = state

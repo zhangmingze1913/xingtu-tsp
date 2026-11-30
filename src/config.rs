@@ -133,6 +133,8 @@ pub struct Config {
     pub brand_primary_color: String,
     /// Static service-account API keys parsed from `TSP_API_KEYS`.
     pub api_keys: Vec<ApiKeyConfig>,
+    pub max_api_keys_per_org: usize,
+    pub max_webhooks_per_org: usize,
 }
 
 fn parse_api_keys() -> Vec<ApiKeyConfig> {
@@ -339,6 +341,14 @@ impl Config {
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| "#22d3ee".to_string()),
             api_keys: parse_api_keys(),
+            max_api_keys_per_org: env::var("TSP_MAX_API_KEYS_PER_ORG")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(100),
+            max_webhooks_per_org: env::var("TSP_MAX_WEBHOOKS_PER_ORG")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(100),
             jt808_allowed_cidrs: env::var("TSP_JT808_ALLOWED_CIDRS")
                 .ok()
                 .map(|value| {

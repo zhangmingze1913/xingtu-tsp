@@ -69,3 +69,12 @@ Authorization: Bearer <admin>
 旧 key -> 401
 新 key -> 200
 ```
+
+
+## 配额
+
+```text
+TSP_MAX_API_KEYS_PER_ORG=100
+```
+
+按 org 统计未吊销 key；超限创建返回 409。

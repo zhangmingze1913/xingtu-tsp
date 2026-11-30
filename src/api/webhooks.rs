@@ -84,6 +84,13 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<Value>), AppError> {
     user.require_admin()?;
     validate_url(&payload.url).await?;
+    if state.db.count_webhooks_for_org(&user.org_name).await?
+        >= state.config.max_webhooks_per_org as i64
+    {
+        return Err(AppError::conflict(
+            "webhook quota exceeded for organization",
+        ));
+    }
     let secret = payload
         .secret
         .filter(|secret| !secret.trim().is_empty())

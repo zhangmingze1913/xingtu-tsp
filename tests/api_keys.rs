@@ -34,6 +34,15 @@ async fn admin_can_create_use_and_revoke_api_key() {
     assert_eq!(status, StatusCode::CREATED, "{created}");
     let id = created["id"].as_str().expect("id").to_string();
     let key = created["key"].as_str().expect("key").to_string();
+    let (quota, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/api-keys",
+        Some(&token),
+        Some(serde_json::json!({"name":"second","role":"viewer","org_name":""})),
+    )
+    .await;
+    assert_eq!(quota, StatusCode::CONFLICT);
     let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &key).await;
     assert_eq!(status, StatusCode::OK);
     let (status, listed) =

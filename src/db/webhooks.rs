@@ -30,6 +30,15 @@ pub struct WebhookDelivery {
 }
 
 impl Db {
+    pub async fn count_webhooks_for_org(&self, org_name: &str) -> AppResult<i64> {
+        let row = self
+            .query("SELECT COUNT(*) FROM webhooks WHERE org_name = ?1")
+            .bind(org_name)
+            .fetch_one(self.pool())
+            .await?;
+        Ok(row.get(0))
+    }
+
     pub async fn create_webhook(
         &self,
         org_name: &str,

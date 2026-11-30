@@ -19,6 +19,18 @@ pub struct ApiKeyRecord {
 }
 
 impl Db {
+    pub async fn count_api_keys_for_org(&self, org_name: &str) -> AppResult<i64> {
+        let row = self
+            .query(
+                "SELECT COUNT(*) FROM api_keys
+                 WHERE org_name = ?1 AND revoked_at IS NULL",
+            )
+            .bind(org_name)
+            .fetch_one(self.pool())
+            .await?;
+        Ok(row.get(0))
+    }
+
     pub async fn create_api_key(
         &self,
         org_name: &str,

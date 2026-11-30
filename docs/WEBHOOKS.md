@@ -72,3 +72,12 @@ Authorization: Bearer <admin>
 仅 `status=failed` 可重放；成功投递返回 400。
 
 重放复用原 event/payload，生成新的 delivery 记录。
+
+
+## 配额
+
+```text
+TSP_MAX_WEBHOOKS_PER_ORG=100
+```
+
+按 org 统计订阅；超限创建返回 409。
