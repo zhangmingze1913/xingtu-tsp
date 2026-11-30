@@ -26,6 +26,15 @@ async fn reseller_mapping_is_admin_only_and_unique() {
     )
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/resellers",
+        Some(&token),
+        Some(json!({"parent_org":"Org-A","child_org":"Partner"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
     let (status, listed) =
         common::request(&app, Method::GET, "/api/resellers", Some(&token), None).await;
     assert_eq!(status, StatusCode::OK);

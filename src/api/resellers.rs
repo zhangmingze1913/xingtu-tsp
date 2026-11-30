@@ -43,11 +43,16 @@ pub async fn assign(
     if parent == child {
         return Err(AppError::bad_request("parent and child org must differ"));
     }
-    if !state.db.assign_reseller(parent, child).await? {
-        return Err(AppError::conflict("reseller mapping already exists"));
+    match state.db.assign_reseller(parent, child).await? {
+        crate::db::resellers::AssignReseller::Created => Ok((
+            StatusCode::CREATED,
+            Json(json!({"parent_org": parent, "child_org": child})),
+        )),
+        crate::db::resellers::AssignReseller::Exists => {
+            Err(AppError::conflict("reseller mapping already exists"))
+        }
+        crate::db::resellers::AssignReseller::Cycle => Err(AppError::bad_request(
+            "reseller mapping would create a cycle",
+        )),
     }
-    Ok((
-        StatusCode::CREATED,
-        Json(json!({"parent_org": parent, "child_org": child})),
-    ))
 }

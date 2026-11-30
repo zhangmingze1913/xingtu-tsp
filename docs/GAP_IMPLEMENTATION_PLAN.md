@@ -604,3 +604,12 @@ resellers parent/child mapping
 admin assign/list
 lib 328 / integration 63
 ```
+
+
+### Round 37
+
+```text
+reseller hierarchy cycle detection
+400 on cycle
+lib 328 / integration 63
+```

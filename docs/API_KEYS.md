@@ -138,4 +138,6 @@ GET  /api/resellers
 
 仅 admin；重复映射 409。
 
+环检测：child 已能到达 parent 时返回 400，避免 A→B→A。
+
 当前仅结构映射，不做分账/结算。

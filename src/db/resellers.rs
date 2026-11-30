@@ -6,8 +6,41 @@ use crate::{error::AppResult, util::now_iso};
 
 use super::Db;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssignReseller {
+    Created,
+    Exists,
+    Cycle,
+}
+
+fn has_path(from: &str, to: &str, edges: &[(String, String)]) -> bool {
+    if from == to {
+        return true;
+    }
+    let mut stack = vec![from.to_string()];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(node) = stack.pop() {
+        if !seen.insert(node.clone()) {
+            continue;
+        }
+        for (parent, child) in edges {
+            if *parent == node {
+                if child == to {
+                    return true;
+                }
+                stack.push(child.clone());
+            }
+        }
+    }
+    false
+}
+
 impl Db {
-    pub async fn assign_reseller(&self, parent_org: &str, child_org: &str) -> AppResult<bool> {
+    pub async fn assign_reseller(
+        &self,
+        parent_org: &str,
+        child_org: &str,
+    ) -> AppResult<AssignReseller> {
         let exists = self
             .query(
                 "SELECT COUNT(*) FROM resellers
@@ -18,7 +51,11 @@ impl Db {
             .fetch_one(self.pool())
             .await?;
         if exists.get::<i64, _>(0) > 0 {
-            return Ok(false);
+            return Ok(AssignReseller::Exists);
+        }
+        let edges = self.list_resellers().await?;
+        if has_path(child_org, parent_org, &edges) {
+            return Ok(AssignReseller::Cycle);
         }
         self.query(
             "INSERT INTO resellers (parent_org, child_org, created_at)
@@ -29,7 +66,7 @@ impl Db {
         .bind(now_iso())
         .execute(self.pool())
         .await?;
-        Ok(true)
+        Ok(AssignReseller::Created)
     }
 
     pub async fn list_resellers(&self) -> AppResult<Vec<(String, String)>> {
@@ -51,11 +88,20 @@ mod tests {
     #[tokio::test]
     async fn reseller_mapping_is_unique() {
         let db = Db::in_memory().await.expect("db");
-        assert!(db
-            .assign_reseller("Partner", "Org-A")
-            .await
-            .expect("assign"));
-        assert!(!db.assign_reseller("Partner", "Org-A").await.expect("dup"));
+        assert_eq!(
+            db.assign_reseller("Partner", "Org-A")
+                .await
+                .expect("assign"),
+            AssignReseller::Created
+        );
+        assert_eq!(
+            db.assign_reseller("Partner", "Org-A").await.expect("dup"),
+            AssignReseller::Exists
+        );
+        assert_eq!(
+            db.assign_reseller("Org-A", "Partner").await.expect("cycle"),
+            AssignReseller::Cycle
+        );
         let rows = db.list_resellers().await.expect("list");
         assert_eq!(rows, vec![("Partner".to_string(), "Org-A".to_string())]);
     }
