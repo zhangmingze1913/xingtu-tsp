@@ -530,7 +530,10 @@ pub fn parse_location(body: &[u8]) -> Result<LocationData, ProtocolError> {
     let mut route_time = None;
     let mut extras = serde_json::Map::new();
     let mut index = 28;
-    while index + 2 <= body.len() {
+    while index < body.len() {
+        if index + 2 > body.len() {
+            return Err(ProtocolError::InvalidLocation);
+        }
         let id = body[index];
         let len = body[index + 1] as usize;
         index += 2;
@@ -1123,6 +1126,14 @@ mod flag_tests {
         assert_eq!(json["route_id"], 44);
         assert_eq!(json["route_time_seconds"], 60);
         assert_eq!(json["route_time_result"], 0);
+    }
+
+    #[test]
+    fn location_rejects_truncated_tlv_header() {
+        let mut body = vec![0u8; 28];
+        body[22..28].copy_from_slice(&[0x26, 0x11, 0x30, 0x10, 0x00, 0x00]);
+        body.push(0x31);
+        assert!(parse_location(&body).is_err());
     }
 
     #[test]

@@ -4,7 +4,7 @@ JT/T 808,JT/T 808-2019,0x0100,终端注册,terminal-platform,partial,jt808/gatew
 JT/T 808,JT/T 808-2019,0x0102,终端鉴权,terminal-platform,done,jt808/gateway/registration.rs,unit/integration,鉴权码明文存储未改
 JT/T 808,JT/T 808-2019,0x0002,心跳,terminal-platform,done,jt808/gateway/registration.rs,unit/integration,无
 JT/T 808,JT/T 808-2019,0x0001,终端通用应答,terminal-platform,done,jt808/gateway/downlink.rs,unit/integration,无
-JT/T 808,JT/T 808-2019,0x0200,位置汇报,terminal-platform,partial,jt808/codec.rs,status/alarm bits + common TLV + raw fallback + fixed-length TLV strict rejection incl. 0x11/0x12/0x13,剩余TLV/报警位语义待补
+JT/T 808,JT/T 808-2019,0x0200,位置汇报,terminal-platform,partial,jt808/codec.rs,status/alarm bits + common TLV + raw fallback + fixed-length TLV strict rejection incl. 0x11/0x12/0x13/truncated header,剩余TLV/报警位语义待补
 JT/T 808,JT/T 808-2019,0x0704,批量位置,terminal-platform,partial,jt808/codec.rs; jt808/gateway/location.rs; db/telemetry.rs,unit test+claim table+chronological sort,200条/64KB/10秒20批限流/并发claim/数据项类型校验/分片 builder+assembler 单测/TCP 乱序子包回归
 JT/T 808,JT/T 808-2019,0x0201,位置查询应答,terminal-platform,done,jt808/codec.rs,unit test,无
 JT/T 808,JT/T 808-2019,0x8001,通用应答,platform-terminal,done,jt808.rs,unit test,无

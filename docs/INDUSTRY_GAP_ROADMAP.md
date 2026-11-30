@@ -190,3 +190,12 @@ matrix updated
 location_batch_rejects_invalid_tlv_item
 lib 332 / integration 67
 ```
+
+
+### Round 9
+
+```text
+0x0200 truncated 1-byte TLV header rejected
+location_rejects_truncated_tlv_header
+lib 333 / integration 67
+```
