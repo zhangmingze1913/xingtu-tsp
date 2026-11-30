@@ -106,3 +106,40 @@ TSP_LOAD_LOCATION_INTERVAL_MS=1000
 
 前置条件：虚拟终端必须已绑定车辆，否则 0x0200 会被网关拒绝。
 当前 `jt808_load` 不负责创建车辆/绑定，需外部 provisioning。
+
+
+## 小规模 provisioning 全链路实测（2026-11-30）
+
+环境：本机 SQLite / 127.0.0.1。
+
+```text
+TSP_LOAD_PROVISION=true
+TSP_LOAD_TERMINALS=5
+TSP_LOAD_LOCATIONS=2
+TSP_LOAD_HEARTBEATS=0
+```
+
+流程：
+
+```text
+注册 0x0100
+鉴权 0x0102
+API 创建车辆
+POST /api/terminals/{phone}/bind
+0x0200 x2
+0x8001 result=0
+```
+
+结果：
+
+```text
+ok=5 failed=0
+```
+
+说明：
+
+```text
+验证了 provisioning + 位置入库链路
+不是 20k/50k/1M
+绑定传播偶发首点拒绝，已加一次 200ms 重试
+```

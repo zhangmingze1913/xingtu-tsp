@@ -54,6 +54,98 @@ async fn exchange(
     Ok(parse_frame(&buffer[..read])?)
 }
 
+#[derive(Clone)]
+struct Provisioner {
+    client: reqwest::Client,
+    base: String,
+    token: String,
+    lock: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl Provisioner {
+    async fn login(
+        base: &str,
+        username: &str,
+        password: &str,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let client = reqwest::Client::new();
+        let response = client
+            .post(format!("{base}/api/auth/login"))
+            .json(&serde_json::json!({"username": username, "password": password}))
+            .send()
+            .await?;
+        let status = response.status();
+        let body: serde_json::Value = response.json().await?;
+        if !status.is_success() {
+            return Err(format!("admin login failed: {status} {body}").into());
+        }
+        let token = body
+            .get("token")
+            .or_else(|| body.get("access_token"))
+            .and_then(|value| value.as_str())
+            .ok_or("login response has no token")?
+            .to_string();
+        Ok(Self {
+            client,
+            base: base.trim_end_matches('/').to_string(),
+            token,
+            lock: Arc::new(tokio::sync::Mutex::new(())),
+        })
+    }
+
+    async fn provision(
+        &self,
+        phone: &str,
+        index: usize,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let _guard = self.lock.lock().await;
+        let vin = format!("LTEST{index:012}");
+        let plate = format!("测A{index:05}");
+        let response = self
+            .client
+            .post(format!("{}/api/vehicles", self.base))
+            .bearer_auth(&self.token)
+            .json(&serde_json::json!({
+                "vin": vin,
+                "plate_no": plate,
+                "model": "LOAD",
+                "org_name": "LOAD"
+            }))
+            .send()
+            .await?;
+        let status = response.status();
+        let body: serde_json::Value = response.json().await?;
+        if !status.is_success() {
+            return Err(format!("create vehicle {vin} failed: {status} {body}").into());
+        }
+        let vehicle_id = body
+            .get("id")
+            .or_else(|| body.get("vehicle").and_then(|vehicle| vehicle.get("id")))
+            .and_then(|value| value.as_str())
+            .ok_or("create vehicle response has no id")?;
+        let mut last_error = String::new();
+        for attempt in 0..5 {
+            let response = self
+                .client
+                .post(format!("{}/api/terminals/{phone}/bind", self.base))
+                .bearer_auth(&self.token)
+                .json(&serde_json::json!({"vehicle_id": vehicle_id}))
+                .send()
+                .await?;
+            let status = response.status();
+            if status.is_success() {
+                return Ok(());
+            }
+            last_error = response.text().await.unwrap_or_default();
+            if status.as_u16() < 500 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100 * (attempt + 1))).await;
+        }
+        Err(format!("bind {phone} failed: {last_error}").into())
+    }
+}
+
 fn phone_for(start_index: usize, index: usize) -> String {
     format!("99000{:07}", start_index + index)
 }
@@ -69,6 +161,7 @@ async fn terminal(
     hold: Duration,
     timeout: Duration,
     stagger: Duration,
+    provisioner: Option<Arc<Provisioner>>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if !stagger.is_zero() {
         tokio::time::sleep(stagger * index as u32).await;
@@ -108,6 +201,9 @@ async fn terminal(
     if authenticated.body.get(2).copied().unwrap_or(1) != 0 {
         return Err(format!("{phone}: auth rejected").into());
     }
+    if let Some(provisioner) = &provisioner {
+        provisioner.provision(&phone, start_index + index).await?;
+    }
 
     for serial in 0..heartbeats {
         let ack = exchange(
@@ -127,7 +223,7 @@ async fn terminal(
     for index in 0..locations {
         let ts = chrono::Utc::now().to_rfc3339();
         let body = encode_location_response(31.2304, 121.4737, 30.0, 90.0, true, &ts);
-        let ack = exchange(
+        let mut ack = exchange(
             &mut stream,
             MSG_LOCATION_REPORT,
             &phone,
@@ -136,6 +232,19 @@ async fn terminal(
             timeout,
         )
         .await?;
+        if ack.body.get(2).copied().unwrap_or(1) != 0 {
+            // Binding propagation can lag the first location; retry once.
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            ack = exchange(
+                &mut stream,
+                MSG_LOCATION_REPORT,
+                &phone,
+                (2000 + index) as u16,
+                &body,
+                timeout,
+            )
+            .await?;
+        }
         if ack.body.get(2).copied().unwrap_or(1) != 0 {
             return Err(format!("{phone}: location rejected").into());
         }
@@ -150,7 +259,7 @@ async fn terminal(
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let address = std::env::var("TSP_JT808_ADDR").unwrap_or_else(|_| "127.0.0.1:18080".into());
     let terminals: usize = std::env::var("TSP_LOAD_TERMINALS")
         .ok()
@@ -186,6 +295,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .and_then(|value| value.parse().ok())
             .unwrap_or(1000),
     );
+    let provision = std::env::var("TSP_LOAD_PROVISION")
+        .map(|value| matches!(value.as_str(), "1" | "true" | "on" | "yes"))
+        .unwrap_or(false);
+    let api_url =
+        std::env::var("TSP_LOAD_API_URL").unwrap_or_else(|_| "http://127.0.0.1:8090".into());
+    let provisioner = if provision {
+        let username = std::env::var("TSP_LOAD_ADMIN_USER").unwrap_or_else(|_| "admin".into());
+        let password =
+            std::env::var("TSP_LOAD_ADMIN_PASSWORD").unwrap_or_else(|_| "admin123".into());
+        Some(Arc::new(
+            Provisioner::login(&api_url, &username, &password).await?,
+        ))
+    } else {
+        None
+    };
     let start_index: usize = std::env::var("TSP_LOAD_START_INDEX")
         .ok()
         .and_then(|value| value.parse().ok())
@@ -195,7 +319,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     if locations > 0 {
         println!(
-            "WARNING: TSP_LOAD_LOCATIONS requires terminals pre-bound to vehicles; unbound terminals will fail 0x0200"
+            "WARNING: TSP_LOAD_LOCATIONS requires TSP_LOAD_PROVISION=true or pre-bound terminals; unbound terminals will fail 0x0200"
         );
     }
     let ok = Arc::new(AtomicUsize::new(0));
@@ -203,6 +327,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut tasks = Vec::with_capacity(terminals);
     for index in 0..terminals {
         let address = address.clone();
+        let provisioner = provisioner.clone();
         let ok = ok.clone();
         let failed = failed.clone();
         tasks.push(tokio::spawn(async move {
@@ -216,6 +341,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 hold,
                 timeout,
                 stagger,
+                provisioner,
             )
             .await
             {

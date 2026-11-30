@@ -77,7 +77,17 @@ pub async fn bind(
     Json(payload): Json<BindTerminalRequest>,
 ) -> AppResult<Json<Terminal>> {
     user.require_write()?;
-    let terminal = state.db.bind_terminal(&id, payload.vehicle_id).await?;
+    let terminal_id = if state.db.get_terminal(&id).await?.is_some() {
+        id.clone()
+    } else if let Some(terminal) = state.db.get_terminal_by_phone(&id).await? {
+        terminal.id
+    } else {
+        return Err(AppError::not_found("终端不存在"));
+    };
+    let terminal = state
+        .db
+        .bind_terminal(&terminal_id, payload.vehicle_id)
+        .await?;
     state.cluster.invalidate_terminal(&terminal.phone).await;
     state
         .db

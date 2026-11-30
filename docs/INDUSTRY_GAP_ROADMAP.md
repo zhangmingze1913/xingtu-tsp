@@ -249,3 +249,14 @@ Phase C: sharded load + optional 0x0200 + 20k baseline done
 external: 0x0205/all TLV field table, provisioning, 50k/100k/1M
 Rust 334 lib / 67 integration; Python SDK 5 tests
 ```
+
+
+### Round 15
+
+```text
+jt808_load TSP_LOAD_PROVISION
+API bind by phone fallback
+create vehicle + bind + 2x 0x0200
+5/5 succeeded (SQLite local)
+location retry after binding propagation
+```
