@@ -1,0 +1,42 @@
+mod common;
+
+use axum::http::{Method, StatusCode};
+use serde_json::json;
+
+#[tokio::test]
+async fn reseller_mapping_is_admin_only_and_unique() {
+    let (app, _state) = common::setup().await;
+    let token = common::login(&app).await;
+    let body = json!({"parent_org":"Partner","child_org":"Org-A"});
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/resellers",
+        Some(&token),
+        Some(body.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/resellers",
+        Some(&token),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let (status, listed) =
+        common::request(&app, Method::GET, "/api/resellers", Some(&token), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listed["items"].as_array().expect("items").len(), 1);
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/resellers",
+        None,
+        Some(json!({"parent_org":"P","child_org":"C"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}

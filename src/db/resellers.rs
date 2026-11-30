@@ -1,0 +1,62 @@
+//! Reseller/partner organization mappings.
+
+use sqlx::Row;
+
+use crate::{error::AppResult, util::now_iso};
+
+use super::Db;
+
+impl Db {
+    pub async fn assign_reseller(&self, parent_org: &str, child_org: &str) -> AppResult<bool> {
+        let exists = self
+            .query(
+                "SELECT COUNT(*) FROM resellers
+                 WHERE parent_org = ?1 AND child_org = ?2",
+            )
+            .bind(parent_org)
+            .bind(child_org)
+            .fetch_one(self.pool())
+            .await?;
+        if exists.get::<i64, _>(0) > 0 {
+            return Ok(false);
+        }
+        self.query(
+            "INSERT INTO resellers (parent_org, child_org, created_at)
+             VALUES (?1, ?2, ?3)",
+        )
+        .bind(parent_org)
+        .bind(child_org)
+        .bind(now_iso())
+        .execute(self.pool())
+        .await?;
+        Ok(true)
+    }
+
+    pub async fn list_resellers(&self) -> AppResult<Vec<(String, String)>> {
+        let rows = self
+            .query("SELECT parent_org, child_org FROM resellers ORDER BY parent_org, child_org")
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.get(0), row.get(1)))
+            .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn reseller_mapping_is_unique() {
+        let db = Db::in_memory().await.expect("db");
+        assert!(db
+            .assign_reseller("Partner", "Org-A")
+            .await
+            .expect("assign"));
+        assert!(!db.assign_reseller("Partner", "Org-A").await.expect("dup"));
+        let rows = db.list_resellers().await.expect("list");
+        assert_eq!(rows, vec![("Partner".to_string(), "Org-A".to_string())]);
+    }
+}

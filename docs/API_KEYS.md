@@ -127,3 +127,15 @@ TSP_BILLING_RATE_PER_1K_REQUESTS=0.5
 ```
 
 仅为估算边界，不是账单/结算。
+
+
+## Reseller 映射
+
+```http
+POST /api/resellers   {"parent_org":"Partner","child_org":"Org-A"}
+GET  /api/resellers
+```
+
+仅 admin；重复映射 409。
+
+当前仅结构映射，不做分账/结算。

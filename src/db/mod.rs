@@ -61,6 +61,7 @@ pub mod gb32960;
 pub mod geofences;
 pub mod jt809;
 pub mod pii_vault;
+pub mod resellers;
 pub mod telemetry;
 mod telemetry_queries;
 mod telemetry_rules;

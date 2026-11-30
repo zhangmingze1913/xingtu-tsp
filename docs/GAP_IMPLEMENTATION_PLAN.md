@@ -595,3 +595,12 @@ org/day API usage aggregation
 TSP_BILLING_RATE_PER_1K_REQUESTS estimate
 lib 327 / integration 62
 ```
+
+
+### Round 36
+
+```text
+resellers parent/child mapping
+admin assign/list
+lib 328 / integration 63
+```

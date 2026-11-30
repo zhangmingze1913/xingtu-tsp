@@ -6,8 +6,8 @@
 
 - [x] `cargo fmt --check`
 - [x] `cargo clippy --all-targets -- -D warnings`
-- [x] `cargo test --lib`：327 passed
-- [x] 集成/协议测试：62 passed
+- [x] `cargo test --lib`：328 passed
+- [x] 集成/协议测试：63 passed
 - [x] `cargo build --release`
 - [x] Git 工作区干净
 - [x] 版本与提交记录可追溯

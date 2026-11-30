@@ -1,0 +1,53 @@
+//! Reseller/partner mapping admin endpoints.
+
+use axum::{extract::State, http::StatusCode, Json};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::{auth::AuthUser, error::AppError, state::AppState};
+
+#[derive(Debug, Deserialize)]
+pub struct AssignReseller {
+    pub parent_org: String,
+    pub child_org: String,
+}
+
+pub async fn list(State(state): State<AppState>, user: AuthUser) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    let rows = state.db.list_resellers().await?;
+    Ok(Json(json!({
+        "items": rows.into_iter().map(|(parent_org, child_org)| json!({
+            "parent_org": parent_org,
+            "child_org": child_org
+        })).collect::<Vec<_>>()
+    })))
+}
+
+pub async fn assign(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Json(payload): Json<AssignReseller>,
+) -> Result<(StatusCode, Json<Value>), AppError> {
+    user.require_admin()?;
+    let parent = payload.parent_org.trim();
+    let child = payload.child_org.trim();
+    if parent.is_empty()
+        || child.is_empty()
+        || parent.chars().count() > 128
+        || child.chars().count() > 128
+    {
+        return Err(AppError::bad_request(
+            "org names must be 1..=128 characters",
+        ));
+    }
+    if parent == child {
+        return Err(AppError::bad_request("parent and child org must differ"));
+    }
+    if !state.db.assign_reseller(parent, child).await? {
+        return Err(AppError::conflict("reseller mapping already exists"));
+    }
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({"parent_org": parent, "child_org": child})),
+    ))
+}

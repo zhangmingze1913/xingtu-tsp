@@ -13,6 +13,7 @@ pub mod geofences;
 pub mod health;
 pub mod integrations;
 pub mod media;
+pub mod resellers;
 pub mod security;
 pub mod telemetry;
 pub mod terminal_downlink;

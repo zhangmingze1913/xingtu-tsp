@@ -242,6 +242,16 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0030_resellers",
+            "CREATE TABLE IF NOT EXISTS resellers (
+                 parent_org VARCHAR(128) NOT NULL,
+                 child_org VARCHAR(128) NOT NULL,
+                 created_at VARCHAR(40) NOT NULL,
+                 PRIMARY KEY (parent_org, child_org)
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0029_api_key_usage",
             "CREATE TABLE IF NOT EXISTS api_key_usage (
                  api_key_id VARCHAR(64) NOT NULL,
