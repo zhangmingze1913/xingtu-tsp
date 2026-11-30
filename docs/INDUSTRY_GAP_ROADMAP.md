@@ -154,3 +154,12 @@ OpenAPI path/router consistency test
 all documented paths/methods return non-404
 lib 330 / integration 67
 ```
+
+
+### Round 5
+
+```text
+jt808_load TSP_LOAD_LOCATIONS / interval
+0x0200 location reports after auth
+default off preserves existing semantics
+```

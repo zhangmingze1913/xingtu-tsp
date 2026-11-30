@@ -21,7 +21,8 @@ use tokio::{
     net::TcpStream,
 };
 use xingtu_tsp::jt808::{
-    Frame, MSG_HEARTBEAT, MSG_REGISTER_RESPONSE, MSG_TERMINAL_AUTH, MSG_TERMINAL_REGISTER,
+    codec::encode_location_response, Frame, MSG_HEARTBEAT, MSG_LOCATION_REPORT,
+    MSG_REGISTER_RESPONSE, MSG_TERMINAL_AUTH, MSG_TERMINAL_REGISTER,
 };
 use xingtu_tsp::{build_frame, parse_frame};
 
@@ -62,6 +63,8 @@ async fn terminal(
     start_index: usize,
     index: usize,
     heartbeats: usize,
+    locations: usize,
+    location_interval: Duration,
     hold: Duration,
     timeout: Duration,
     stagger: Duration,
@@ -120,6 +123,25 @@ async fn terminal(
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
+    for index in 0..locations {
+        let ts = chrono::Utc::now().to_rfc3339();
+        let body = encode_location_response(31.2304, 121.4737, 30.0, 90.0, true, &ts);
+        let ack = exchange(
+            &mut stream,
+            MSG_LOCATION_REPORT,
+            &phone,
+            (1000 + index) as u16,
+            &body,
+            timeout,
+        )
+        .await?;
+        if ack.body.get(2).copied().unwrap_or(1) != 0 {
+            return Err(format!("{phone}: location rejected").into());
+        }
+        if !location_interval.is_zero() {
+            tokio::time::sleep(location_interval).await;
+        }
+    }
     if !hold.is_zero() {
         tokio::time::sleep(hold).await;
     }
@@ -153,12 +175,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
     let stagger = Duration::from_millis(stagger_ms);
+    let locations: usize = std::env::var("TSP_LOAD_LOCATIONS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    let location_interval = Duration::from_millis(
+        std::env::var("TSP_LOAD_LOCATION_INTERVAL_MS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(1000),
+    );
     let start_index: usize = std::env::var("TSP_LOAD_START_INDEX")
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
     println!(
-        "JT808 load: {terminals} terminals from {start_index}, {heartbeats} heartbeats, gateway {address}"
+        "JT808 load: {terminals} terminals from {start_index}, {heartbeats} heartbeats, {locations} locations, gateway {address}"
     );
     let ok = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
@@ -173,6 +205,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 start_index,
                 index,
                 heartbeats,
+                locations,
+                location_interval,
                 hold,
                 timeout,
                 stagger,

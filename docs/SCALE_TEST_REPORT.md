@@ -92,3 +92,14 @@ TSP_LOAD_TERMINALS=10000
 每台压测机独立端口范围
 网关多副本
 ```
+
+
+## 全链路定位压测
+
+```text
+TSP_LOAD_LOCATIONS=10
+TSP_LOAD_LOCATION_INTERVAL_MS=1000
+```
+
+每个虚拟终端在鉴权后持续发送 0x0200，等待 0x8001，再按间隔发送。
+默认 0，保持原有注册/心跳压测语义。
