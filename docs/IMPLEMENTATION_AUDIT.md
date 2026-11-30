@@ -7,7 +7,7 @@ lib tests          334 passed
 integration tests  67 passed
 fmt                clean
 clippy --all-targets clean
-HEAD               4d8db27
+HEAD               8bb7ff4
 ```
 
 ```text
@@ -152,7 +152,7 @@ HTTP+JT808 443 req/s, p95 8.5ms
 未通过：
 
 ```text
-50k 单机（源端口/2vCPU/10GB；压测 provisioning 也未内置）
+50k 单机（源端口/2vCPU/10GB）；provisioning 已内置，本地 200 终端全链路通过
 100k
 1M
 ```

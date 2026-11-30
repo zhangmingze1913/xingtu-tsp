@@ -269,3 +269,12 @@ location retry after binding propagation
 3 location retries after first-point rejection
 SQLite local evidence, not 20k/50k
 ```
+
+
+### Round 17
+
+```text
+internal scope closure after provisioning
+5/5, 50/50, 200/200 full-chain
+50k/1M and external specs remain external
+```
