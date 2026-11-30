@@ -24,6 +24,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api-keys", get(api_keys::list).post(api_keys::create))
         .route("/api-keys/{id}", axum::routing::delete(api_keys::revoke))
         .route("/api-keys/{id}/rotate", post(api_keys::rotate))
+        .route("/api-keys/{id}/usage", get(api_keys::usage))
         .route("/webhooks", get(webhooks::list).post(webhooks::create))
         .route("/webhooks/{id}", axum::routing::delete(webhooks::delete))
         .route("/webhooks/{id}/test", post(webhooks::test))

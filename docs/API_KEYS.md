@@ -78,3 +78,19 @@ TSP_MAX_API_KEYS_PER_ORG=100
 ```
 
 按 org 统计未吊销 key；超限创建返回 409。
+
+
+## 日用量
+
+```http
+GET /api/api-keys/{id}/usage
+Authorization: Bearer <admin>
+```
+
+按 key/day 累加，鉴权成功时记账：
+
+```json
+{"items":[{"day":"2026-11-30","requests":2}]}
+```
+
+用于后续调用量配额/计费。

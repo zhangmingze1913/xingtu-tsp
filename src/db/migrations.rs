@@ -242,6 +242,16 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0029_api_key_usage",
+            "CREATE TABLE IF NOT EXISTS api_key_usage (
+                 api_key_id VARCHAR(64) NOT NULL,
+                 day VARCHAR(10) NOT NULL,
+                 requests BIGINT NOT NULL,
+                 PRIMARY KEY (api_key_id, day)
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0028_jt809_inbound",
             "CREATE TABLE IF NOT EXISTS jt809_inbound_messages (
                  id VARCHAR(64) PRIMARY KEY,

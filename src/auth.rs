@@ -115,6 +115,9 @@ impl FromRequestParts<AppState> for AuthUser {
                 if let Err(error) = state.db.touch_api_key(&key.id).await {
                     tracing::debug!(%error, "API key last_used update failed");
                 }
+                if let Err(error) = state.db.record_api_key_use(&key.id).await {
+                    tracing::debug!(%error, "API key usage update failed");
+                }
                 return Ok(AuthUser {
                     id: key.id,
                     username: key.name,

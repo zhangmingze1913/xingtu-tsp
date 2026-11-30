@@ -19,6 +19,47 @@ pub struct ApiKeyRecord {
 }
 
 impl Db {
+    pub async fn record_api_key_use(&self, id: &str) -> AppResult<()> {
+        let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        if self.is_mysql() {
+            self.query(
+                "INSERT INTO api_key_usage (api_key_id, day, requests)
+                 VALUES (?1, ?2, 1)
+                 ON DUPLICATE KEY UPDATE requests = requests + 1",
+            )
+            .bind(id)
+            .bind(day)
+            .execute(self.pool())
+            .await?;
+        } else {
+            self.query(
+                "INSERT INTO api_key_usage (api_key_id, day, requests)
+                 VALUES (?1, ?2, 1)
+                 ON CONFLICT(api_key_id, day) DO UPDATE SET requests = api_key_usage.requests + 1",
+            )
+            .bind(id)
+            .bind(day)
+            .execute(self.pool())
+            .await?;
+        }
+        Ok(())
+    }
+
+    pub async fn list_api_key_usage(&self, id: &str) -> AppResult<Vec<(String, i64)>> {
+        let rows = self
+            .query(
+                "SELECT day, requests FROM api_key_usage
+                 WHERE api_key_id = ?1 ORDER BY day DESC LIMIT 90",
+            )
+            .bind(id)
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.get(0), row.get(1)))
+            .collect())
+    }
+
     pub async fn count_api_keys_for_org(&self, org_name: &str) -> AppResult<i64> {
         let row = self
             .query(
@@ -161,5 +202,19 @@ mod tests {
         assert_eq!(keys.len(), 1);
         assert!(keys[0].revoked_at.is_some());
         assert!(keys[0].last_used_at.is_some());
+    }
+
+    #[tokio::test]
+    async fn api_key_usage_accumulates_daily() {
+        let db = Db::in_memory().await.expect("db");
+        let id = db
+            .create_api_key("Org", "metered", "hash", "tsp_xyz", "viewer")
+            .await
+            .expect("create");
+        db.record_api_key_use(&id).await.expect("use 1");
+        db.record_api_key_use(&id).await.expect("use 2");
+        let usage = db.list_api_key_usage(&id).await.expect("usage");
+        assert_eq!(usage.len(), 1);
+        assert_eq!(usage[0].1, 2);
     }
 }

@@ -118,3 +118,18 @@ pub async fn rotate(
         "warning": "old key is invalid now; store this key"
     })))
 }
+
+pub async fn usage(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    let rows = state.db.list_api_key_usage(&id).await?;
+    Ok(Json(json!({
+        "items": rows.into_iter().map(|(day, requests)| json!({
+            "day": day,
+            "requests": requests
+        })).collect::<Vec<_>>()
+    })))
+}

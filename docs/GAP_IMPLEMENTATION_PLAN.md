@@ -567,3 +567,13 @@ lib 326 / integration 61
 jt808_load TSP_LOAD_START_INDEX
 disjoint terminal ranges for multi-generator runs
 ```
+
+
+### Round 33
+
+```text
+api_key_usage per key/day
+auth success accounting
+admin usage endpoint
+lib 327 / integration 61
+```
