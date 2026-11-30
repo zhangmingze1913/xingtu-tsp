@@ -40,7 +40,7 @@ http://127.0.0.1:8090
 演示账号：
 
 ```text
-admin / admin123
+admin / $TSP_ADMIN_PASSWORD
 operator / operator123
 viewer / viewer123
 ```
@@ -81,7 +81,7 @@ docker compose down
 docker run -d --name tsp-postgis \
   -e POSTGRES_DB=tsp \
   -e POSTGRES_USER=tsp \
-  -e POSTGRES_PASSWORD=tsp-dev-password \
+  -e POSTGRES_PASSWORD="$TSP_DB_PASSWORD" \
   -p 55433:5432 postgis/postgis:16-3.4
 
 docker exec tsp-postgis psql -U tsp -d tsp -c 'CREATE EXTENSION IF NOT EXISTS postgis;'
@@ -90,7 +90,7 @@ docker exec tsp-postgis psql -U tsp -d tsp -c 'CREATE EXTENSION IF NOT EXISTS po
 创建 `.env`：
 
 ```bash
-TSP_DATABASE=postgres://tsp:tsp-dev-password@127.0.0.1:55433/tsp?sslmode=disable
+TSP_DATABASE="postgres://tsp:$TSP_DB_PASSWORD@127.0.0.1:55433/tsp?sslmode=disable"
 TSP_POSTGIS_ENABLED=true
 ```
 
@@ -98,15 +98,15 @@ TSP_POSTGIS_ENABLED=true
 
 ```bash
 docker run -d --name tsp-mysql \
-  -e MYSQL_ROOT_PASSWORD=root \
+  -e MYSQL_ROOT_PASSWORD="$TSP_MYSQL_ROOT_PASSWORD" \
   -e MYSQL_DATABASE=tsp \
   -e MYSQL_USER=tsp \
-  -e MYSQL_PASSWORD=tsp-dev-password \
+  -e MYSQL_PASSWORD="$TSP_DB_PASSWORD" \
   -p 33060:3306 mysql:8.0
 ```
 
 ```bash
-TSP_DATABASE=mysql://tsp:tsp-dev-password@127.0.0.1:33060/tsp
+TSP_DATABASE="mysql://tsp:$TSP_DB_PASSWORD@127.0.0.1:33060/tsp"
 ```
 
 ## 5. KingbaseES
@@ -116,7 +116,7 @@ docker compose -f deploy/kingbase/docker-compose.embedded-license.yml up -d king
 ```
 
 ```bash
-TSP_DATABASE='kingbase://tsp:tsp-dev-password@127.0.0.1:54321/tsp?sslmode=disable'
+TSP_DATABASE="kingbase://tsp:$TSP_DB_PASSWORD@127.0.0.1:54321/tsp?sslmode=disable"
 TSP_POSTGIS_ENABLED=true
 ```
 
@@ -128,7 +128,7 @@ TSP_POSTGIS_ENABLED=true
 # 登录
 curl -s -X POST http://127.0.0.1:8090/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}'
+  -d "{\"username\":\"admin\",\"password\":\"$TSP_ADMIN_PASSWORD\"}"
 
 # 车辆列表（替换 token）
 curl -s http://127.0.0.1:8090/api/vehicles?page_size=5 \

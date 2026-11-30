@@ -66,9 +66,9 @@ const VIEW_META = {
 };
 
 const state = {
-  token: localStorage.getItem('tsp_token') || '',
-  refreshToken: localStorage.getItem('tsp_refresh_token') || '',
-  user: JSON.parse(localStorage.getItem('tsp_user') || 'null'),
+  token: '',
+  refreshToken: '',
+  user: JSON.parse(sessionStorage.getItem('tsp_user') || 'null'),
   view: 'dashboard',
   dashboard: null,
   vehicles: [],
@@ -122,6 +122,29 @@ function escapeHtml(value) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
+}
+
+function sanitizeHtml(html) {
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  doc.querySelectorAll('script,iframe,object,embed,link,meta,base,style').forEach((node) => node.remove());
+  doc.querySelectorAll('*').forEach((node) => {
+    for (const attr of Array.from(node.attributes)) {
+      const name = attr.name.toLowerCase();
+      const value = attr.value.trim().toLowerCase();
+      if (name.startsWith('on') || name === 'srcdoc') {
+        node.removeAttribute(attr.name);
+      } else if ((name === 'href' || name === 'src' || name === 'xlink:href')
+        && (value.startsWith('javascript:') || value.startsWith('data:text/html'))) {
+        node.removeAttribute(attr.name);
+      }
+    }
+  });
+  return doc.body;
+}
+
+function setSafeHtml(target, html) {
+  if (!target) return;
+  target.replaceChildren(...sanitizeHtml(html).childNodes);
 }
 
 function fmtNumber(value, digits = 0) {
@@ -211,8 +234,8 @@ function toast(title, message = '', type = 'success') {
   const root = $('#toastRoot');
   const node = document.createElement('div');
   node.className = `toast ${type}`;
-  node.innerHTML = `${icon(type === 'error' ? 'alert' : type === 'warning' ? 'info' : 'check')}
-    <div><strong>${escapeHtml(title)}</strong>${message ? `<span>${escapeHtml(message)}</span>` : ''}</div>`;
+  setSafeHtml(node, `${icon(type === 'error' ? 'alert' : type === 'warning' ? 'info' : 'check')}
+    <div><strong>${escapeHtml(title)}</strong>${message ? `<span>${escapeHtml(message)}</span>` : ''}</div>`);
   root.appendChild(node);
   setTimeout(() => {
     node.classList.add('out');
@@ -271,7 +294,7 @@ function showApp() {
 async function enterApp() {
   const me = await api('/auth/me');
   state.user = me;
-  localStorage.setItem('tsp_user', JSON.stringify(me));
+  sessionStorage.setItem('tsp_user', JSON.stringify(me));
   applyUser();
   showApp();
   connectWs();
@@ -316,15 +339,13 @@ async function login(event) {
   if (!username || !password) return;
   setLoginError('');
   button.disabled = true;
-  button.innerHTML = `<span class="spinner"></span><span>正在验证</span>`;
+  setSafeHtml(button, `<span class="spinner"></span><span>正在验证</span>`);
   try {
     const data = await api('/auth/login', { method: 'POST', body: { username, password } });
     state.token = data.access_token || data.token;
     state.refreshToken = data.refresh_token || '';
     state.user = data.user;
-    localStorage.setItem('tsp_token', state.token);
-    localStorage.setItem('tsp_refresh_token', state.refreshToken);
-    localStorage.setItem('tsp_user', JSON.stringify(data.user));
+    sessionStorage.setItem('tsp_user', JSON.stringify(data.user));
     scheduleAuthRefresh(data.expires_in);
     applyUser();
     showApp();
@@ -334,7 +355,7 @@ async function login(event) {
     toast('登录成功', `欢迎回来，${data.user.display_name}`);
   } catch (error) {
     setLoginError(error.message);
-    button.innerHTML = `<span>进入控制台</span>${icon('chevron')}`;
+    setSafeHtml(button, `<span>进入控制台</span>${icon('chevron')}`);
     button.disabled = false;
   }
 }
@@ -355,8 +376,6 @@ async function refreshSession() {
     });
     state.token = data.access_token;
     state.refreshToken = data.refresh_token;
-    localStorage.setItem('tsp_token', state.token);
-    localStorage.setItem('tsp_refresh_token', state.refreshToken);
     scheduleAuthRefresh(data.expires_in);
   } catch {
     logout(true);
@@ -382,16 +401,14 @@ function logout(silent = false) {
   state.token = '';
   state.refreshToken = '';
   state.user = null;
-  localStorage.removeItem('tsp_token');
-  localStorage.removeItem('tsp_refresh_token');
-  localStorage.removeItem('tsp_user');
+  sessionStorage.removeItem('tsp_user');
   state.map?.destroy();
   state.map = null;
   closeModal();
   if (!silent) toast('已退出登录', '账号凭证已清除');
   showLogin();
   $('#password').value = '';
-  $('#loginBtn').innerHTML = `<span>进入控制台</span>${icon('chevron')}`;
+  setSafeHtml($('#loginBtn'), `<span>进入控制台</span>${icon('chevron')}`);
   $('#loginBtn').disabled = false;
 }
 
@@ -407,7 +424,7 @@ async function navigate(view, options = {}) {
   $('#crumbCurrent').textContent = VIEW_META[view][1];
   closeSidebar();
   $('#view').scrollTop = 0;
-  $('#view').innerHTML = `<div class="loading"><span class="spinner"></span><span>正在加载 ${VIEW_META[view][0]} 数据</span></div>`;
+  setSafeHtml($('#view'), `<div class="loading"><span class="spinner"></span><span>正在加载 ${VIEW_META[view][0]} 数据</span></div>`);
   try {
     if (view === 'dashboard') await loadDashboard();
     else if (view === 'live') await loadLive(options.vehicleId);
@@ -430,23 +447,23 @@ function refreshCurrent() {
 }
 
 function renderViewError(error) {
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>${VIEW_META[state.view][0]}</h2><p>数据加载未完成</p></div>
       <div class="page-head-actions"><button class="btn" data-action="refresh">${icon('refresh')}重新加载</button></div>
     </div>
-    <div class="panel">${emptyState('暂时无法获取数据', error.message, 'alert')}</div>`;
+    <div class="panel">${emptyState('暂时无法获取数据', error.message, 'alert')}</div>`);
 }
 
 async function loadMedia() {
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>媒体播放</h2><p>JT/T 1078 实时会话与 fMP4/MSE 预览</p></div>
       <div class="page-head-actions"><a class="btn" href="/media" target="_blank" rel="noopener">新窗口打开</a></div>
     </div>
     <div class="panel" style="padding:0;overflow:hidden;height:calc(100vh - 190px);min-height:420px">
       <iframe src="/media" title="JT/T 1078 媒体播放" style="width:100%;height:100%;border:0;background:#060b14"></iframe>
-    </div>`;
+    </div>`);
 }
 
 /* --------------------------------------------------------------- websocket */
@@ -680,7 +697,7 @@ function renderDashboard() {
     </div>`;
   }).join('');
 
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy">
         <h2>车队运营总览</h2>
@@ -777,7 +794,7 @@ function renderDashboard() {
         </div>
         <div class="alert-feed">${recentAlerts || emptyState('暂无风险事件', '车队运行平稳', 'shield')}</div>
       </section>
-    </div>`;
+    </div>`);
 
   state.map = new FleetMap($('#dashMap'), {
     vehicles: state.vehicles,
@@ -816,7 +833,7 @@ async function loadLive(vehicleId) {
 function renderLive() {
   const vehicles = state.allVehicles;
   const listHtml = renderLiveVehicleRows();
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head" style="margin-bottom:14px">
       <div class="page-head-copy">
         <h2>实时监控</h2>
@@ -859,7 +876,7 @@ function renderLive() {
       </section>
 
       <section class="panel detail-rail" id="liveDetail">${liveDetailSkeleton()}</section>
-    </div>`;
+    </div>`);
 
   state.map = new FleetMap($('#liveMap'), {
     vehicles: state.vehicles,
@@ -916,12 +933,12 @@ function bindLive() {
   const search = $('#liveSearch');
   if (search) search.addEventListener('input', debounce(() => {
     state.liveSearch = search.value;
-    $('#liveVehicleList').innerHTML = renderLiveVehicleRows();
+    setSafeHtml($('#liveVehicleList'), renderLiveVehicleRows());
   }, 220));
   $$('#liveFilters button').forEach((button) => button.addEventListener('click', () => {
     state.liveFilter = button.dataset.filter;
     $$('#liveFilters button').forEach((item) => item.classList.toggle('active', item === button));
-    $('#liveVehicleList').innerHTML = renderLiveVehicleRows();
+    setSafeHtml($('#liveVehicleList'), renderLiveVehicleRows());
   }));
 }
 
@@ -933,15 +950,15 @@ function updateLiveHeader() {
   $('#liveModel').textContent = vehicle.model || '—';
   const pill = $('#liveStatusPill');
   pill.className = `status-pill ${meta.className}`;
-  pill.innerHTML = `<i></i>${meta.label}`;
+  setSafeHtml(pill, `<i></i>${meta.label}`);
   $('#telemetrySpeed').textContent = Math.round(vehicle.state?.speed || 0);
   $('#telemetrySoc').textContent = Math.round(vehicle.state?.soc || 0);
   $('#telemetryOdo').textContent = fmtNumber(vehicle.state?.odometer_km || 0);
   $('#telemetryUpdated').textContent = timeAgo(vehicle.state?.updated_at);
-  $('#liveMapOverlay').innerHTML = `
+  setSafeHtml($('#liveMapOverlay'), `
     <span class="map-chip"><span class="dot"></span>${escapeHtml(meta.label)}</span>
     <span class="map-chip">SOC <b>${Math.round(socOf(vehicle))}%</b></span>
-    <span class="map-chip">轨迹点 <b id="trajectoryCount">${state.liveTrajectory.length}</b></span>`;
+    <span class="map-chip">轨迹点 <b id="trajectoryCount">${state.liveTrajectory.length}</b></span>`);
   const commandButton = $('.live-map-head [data-action="dispatch-command"]');
   if (commandButton) commandButton.dataset.id = vehicle.id;
 }
@@ -1018,7 +1035,7 @@ function renderLiveDetail(vehicle) {
     const level = LEVEL[alert.level] || LEVEL.info;
     return `<div class="mini-alert ${alert.level}"><span class="dot"></span><div><strong>${escapeHtml(alert.title)}</strong><span>${timeAgo(alert.ts)} · ${level.label}</span></div></div>`;
   }).join('');
-  $('#liveDetail').innerHTML = `
+  setSafeHtml($('#liveDetail'), `
     <div class="panel-head"><div class="panel-title">${icon('car')}<div><h3>车辆详情</h3><p>${escapeHtml(vehicle.org_name || '星途车队')}</p></div></div><span class="status-pill ${meta.className}"><i></i>${meta.label}</span></div>
     <div class="vehicle-hero">
       <div class="vehicle-hero-top"><span class="tag">${escapeHtml(vehicle.energy_type || 'EV')}</span><span class="text-muted" style="font-size:9px">${escapeHtml(vehicle.color || '')}</span></div>
@@ -1057,7 +1074,7 @@ function renderLiveDetail(vehicle) {
     <div class="detail-section">
       <div class="detail-section-title">最近告警</div>
       ${alerts || '<div class="text-muted" style="font-size:9px">暂无告警记录</div>'}
-    </div>`;
+    </div>`);
 }
 
 function renderLiveAlerts() {
@@ -1067,7 +1084,7 @@ function renderLiveAlerts() {
     const level = LEVEL[alert.level] || LEVEL.info;
     return `<div class="mini-alert ${alert.level}"><span class="dot"></span><div><strong>${escapeHtml(alert.title)}</strong><span>${timeAgo(alert.ts)} · ${level.label}</span></div></div>`;
   }).join('');
-  section.innerHTML = `<div class="detail-section-title">最近告警</div>${content || '<div class="text-muted" style="font-size:9px">暂无告警记录</div>'}`;
+  setSafeHtml(section, `<div class="detail-section-title">最近告警</div>${content || '<div class="text-muted" style="font-size:9px">暂无告警记录</div>'}`);
 }
 
 /* ---------------------------------------------------------------- vehicles */
@@ -1104,7 +1121,7 @@ function renderVehicles(page) {
     </tr>`;
   }).join('');
 
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>车辆管理</h2><p>管理车队档案、终端绑定与车辆实时运营状态</p></div>
       <div class="page-head-actions">
@@ -1130,7 +1147,7 @@ function renderVehicles(page) {
         </table>
       </div>
       ${pagination(page, 'vehicles')}
-    </section>`;
+    </section>`);
 
   const search = $('#vehicleSearch');
   search?.addEventListener('input', debounce(() => {
@@ -1277,7 +1294,7 @@ function renderTrips(page) {
     </tr>`;
   }).join('');
 
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>行程分析</h2><p>基于 T-Box 点火与轨迹自动切分行程，沉淀里程与驾驶行为数据</p></div>
       <div class="page-head-actions"><button class="btn" data-action="refresh">${icon('refresh')}刷新数据</button></div>
@@ -1295,7 +1312,7 @@ function renderTrips(page) {
         <tbody>${rows || `<tr><td colspan="8">${emptyState('暂无行程记录', '车辆点火行驶后将自动生成行程')}</td></tr>`}</tbody>
       </table></div>
       ${pagination(page, 'trips')}
-    </section>`;
+    </section>`);
 }
 
 async function openTripModal(id) {
@@ -1368,7 +1385,7 @@ function renderGeofences() {
     </div>`;
   }).join('');
 
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>电子围栏</h2><p>以地理边界定义运营区、禁停区与风险区域，自动检测进出事件</p></div>
       <div class="page-head-actions">
@@ -1388,7 +1405,7 @@ function renderGeofences() {
         <div class="map-legend"><span><i style="background:#22d3ee"></i>运营区</span><span><i style="background:#f59e0b"></i>枢纽</span><span><i style="background:#fb7185"></i>限行区</span><span class="map-hint">点击围栏卡片可高亮定位</span></div>
       </section>
       <aside class="geofence-side" id="fenceSide">${cards || emptyState('暂无电子围栏', '创建第一个运营围栏', 'fence')}</aside>
-    </div>`;
+    </div>`);
 
   state.map = new FleetMap($('#fenceMap'), {
     vehicles: state.vehicles,
@@ -1498,7 +1515,7 @@ function renderAlerts(page, stats) {
     </tr>`;
   }).join('');
 
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>告警中心</h2><p>聚合超速、低电量、碰撞与围栏事件，形成可闭环的风险处置流程</p></div>
       <div class="page-head-actions">
@@ -1532,7 +1549,7 @@ function renderAlerts(page, stats) {
         <tbody>${rows || `<tr><td colspan="6">${emptyState('暂无告警', '当前筛选条件下没有风险事件', 'shield')}</td></tr>`}</tbody>
       </table></div>
       ${pagination(page, 'alerts')}
-    </section>`;
+    </section>`);
 
   $$('#alertFilters button').forEach((button) => button.addEventListener('click', () => {
     state.alertFilter = button.dataset.status;
@@ -1603,7 +1620,7 @@ function renderCommands() {
     </div>`;
   }).join('');
 
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>指令中心</h2><p>通过 T-Box 安全通道下发车控指令，实时跟踪执行结果</p></div>
       <div class="page-head-actions"><span class="badge badge-muted">${icon('shield')}双向认证 · 指令审计</span><button class="btn" data-action="refresh">${icon('refresh')}刷新</button></div>
@@ -1634,7 +1651,7 @@ function renderCommands() {
         <div class="panel-head"><div class="panel-title">${icon('clock')}<div><h3>指令执行记录</h3><p>最近 12 条 · 实时回传终端状态</p></div></div><span class="badge badge-live"><i></i>LIVE</span></div>
         <div class="timeline">${history || emptyState('暂无指令记录', '下发第一条远程指令', 'command')}</div>
       </section>
-    </div>`;
+    </div>`);
 
   $('#commandVehicle')?.addEventListener('change', (event) => {
     state.commandVehicleId = event.target.value;
@@ -1735,7 +1752,7 @@ function renderTerminals() {
       : `<button class="btn btn-sm" data-action="bind-terminal" data-id="${escapeAttr(terminal.id)}">${icon('plus')}绑定车辆</button>`) : '<span class="text-muted">—</span>'}</td>
   </tr>`).join('');
 
-  $('#view').innerHTML = `
+  setSafeHtml($('#view'), `
     <div class="page-head">
       <div class="page-head-copy"><h2>终端管理</h2><p>管理 T-Box 接入、物联网卡与车辆绑定关系，监控心跳健康度</p></div>
       <div class="page-head-actions">
@@ -1755,7 +1772,7 @@ function renderTerminals() {
         <thead><tr><th>终端 / 终端号</th><th>状态</th><th>型号 / 协议</th><th>绑定车辆</th><th>ICCID</th><th>最后心跳</th><th style="text-align:right">操作</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="7">${emptyState('暂无终端', '接入 T-Box 后将显示在这里', 'chip')}</td></tr>`}</tbody>
       </table></div>
-    </section>`;
+    </section>`);
 }
 
 function openAddTerminalModal() {
@@ -1820,7 +1837,7 @@ function openBindTerminalModal(terminalId) {  const terminal = state.terminals.f
 
 function openModal({ title, subtitle = '', body, footer = '', size = '' }) {
   state.modalResolver = null;
-  $('#modalRoot').innerHTML = `
+  setSafeHtml($('#modalRoot'), `
     <div class="modal-backdrop" data-action="close-modal"></div>
     <div class="modal ${size}" role="dialog" aria-modal="true">
       <div class="modal-head">
@@ -1829,7 +1846,7 @@ function openModal({ title, subtitle = '', body, footer = '', size = '' }) {
       </div>
       <div class="modal-body">${body}</div>
       ${footer ? `<div class="modal-foot">${footer}</div>` : ''}
-    </div>`;
+    </div>`);
   $('#modalRoot').classList.add('open');
   document.body.style.overflow = 'hidden';
 }
@@ -1843,7 +1860,7 @@ function closeModal() {
   state.modalMap?.destroy();
   state.modalMap = null;
   $('#modalRoot').classList.remove('open');
-  $('#modalRoot').innerHTML = '';
+  setSafeHtml($('#modalRoot'), '');
   document.body.style.overflow = '';
 }
 
@@ -1862,7 +1879,7 @@ function confirmDialog({ title, message, confirmText = '确认', danger = false 
       state.modalResolver = null;
       resolver?.(true);
       $('#modalRoot').classList.remove('open');
-      $('#modalRoot').innerHTML = '';
+      setSafeHtml($('#modalRoot'), '');
       document.body.style.overflow = '';
     });
   });
@@ -2254,7 +2271,7 @@ class FleetMap {
     const vehicle = this.vehicles.find((item) => item.id === nearest);
     if (!vehicle) return;
     const meta = STATUS[vehicle.status || vehicle.state?.status] || STATUS.offline;
-    this.tooltip.innerHTML = `<strong>${escapeHtml(vehicle.plate_no)}</strong><span>${escapeHtml(vehicle.model || '')}</span><span><b>${Math.round(Number(vehicle.speed ?? vehicle.state?.speed ?? 0))} km/h</b> · ${meta.label} · SOC ${Math.round(Number(vehicle.soc ?? vehicle.state?.soc ?? 0))}%</span>`;
+    setSafeHtml(this.tooltip, `<strong>${escapeHtml(vehicle.plate_no)}</strong><span>${escapeHtml(vehicle.model || '')}</span><span><b>${Math.round(Number(vehicle.speed ?? vehicle.state?.speed ?? 0))} km/h</b> · ${meta.label} · SOC ${Math.round(Number(vehicle.soc ?? vehicle.state?.soc ?? 0))}%</span>`);
     this.tooltip.style.display = 'block';
     this.tooltip.style.left = `${x}px`;
     this.tooltip.style.top = `${y - 4}px`;
@@ -2463,7 +2480,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (state.token) {
     enterApp().catch(() => {
       state.token = '';
-      localStorage.removeItem('tsp_token');
       showLogin();
       setLoginError('登录状态已失效，请重新登录');
     });

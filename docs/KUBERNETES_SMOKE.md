@@ -36,12 +36,12 @@ openssl req -new -x509 -key jt808-key.pem -out jt808-cert.pem -days 365 -subj "/
 kubectl create namespace xingtu-tsp
 
 kubectl -n xingtu-tsp create secret generic tsp-secret \
-  --from-literal=database-url='postgres://tsp:tsp-dev-password@postgres:5432/tsp?sslmode=disable' \
-  --from-literal=postgres-password='tsp-dev-password' \
+  --from-literal=database-url="$TSP_DATABASE" \
+  --from-literal=postgres-password="$TSP_DB_PASSWORD" \
   --from-literal=rustfs-access-key='tsp-rustfs-admin' \
   --from-literal=rustfs-secret-key='tsp-rustfs-secret' \
   --from-literal=iggy-username='iggy' \
-  --from-literal=iggy-password='iggy' \
+  --from-literal=iggy-password="$TSP_IGGY_PASSWORD" \
   --from-file=jwt-private.pem \
   --from-file=jwt-public.pem \
   --from-file=jt808-cert.pem \
@@ -102,7 +102,7 @@ kubectl -n xingtu-tsp port-forward svc/tsp-api 18092:8090
 curl http://127.0.0.1:18092/api/health
 curl -X POST http://127.0.0.1:18092/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}'
+  -d "{\"username\":\"admin\",\"password\":\"$TSP_ADMIN_PASSWORD\"}"
 ```
 
 本次实测：

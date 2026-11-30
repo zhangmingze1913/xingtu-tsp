@@ -71,7 +71,7 @@ cargo run
 
 | 账号 | 密码 | 角色 |
 | --- | --- | --- |
-| `admin` | `admin123` | 管理员（全部权限） |
+| `admin` | `TSP_ADMIN_PASSWORD` | 管理员（首次启动设置） |
 | `operator` | `operator123` | 运营（业务写权限） |
 | `viewer` | `viewer123` | 只读观察员 |
 
@@ -206,7 +206,7 @@ docker compose -f deploy/docker-compose.cluster.yml -f deploy/docker-compose.igg
 ```bash
 export TSP_IGGY_URL=http://iggy:3000
 export TSP_IGGY_USERNAME=iggy
-export TSP_IGGY_PASSWORD=iggy
+export TSP_IGGY_PASSWORD="$TSP_IGGY_PASSWORD"
 ```
 
 MySQL 单机/集群模式：
@@ -226,7 +226,7 @@ export TSP_TSINK_URL='http://tsink:9201'
 export TSP_TSINK_TOKEN='optional-token'
 export TSP_TDENGINE_URL='http://tdengine:6041'
 export TSP_TDENGINE_USER='root'
-export TSP_TDENGINE_PASSWORD='taosdata'
+export TSP_TDENGINE_PASSWORD="$TSP_TDENGINE_PASSWORD"
 export TSP_TDENGINE_DATABASE='tsp'
 export TSP_WALRUS_ADDR='walrus:8080'
 export TSP_WALRUS_TOPIC='tsp-events'
@@ -406,12 +406,12 @@ WebSocket 事件：`ready`、`telemetry`、`alert`、`command`、`fleet`、`resy
 | `TSP_IGGY_STREAM` | `xingtu-tsp` | Iggy stream 名称 |
 | `TSP_IGGY_TOPIC` | `events` | Iggy topic 名称 |
 | `TSP_IGGY_USERNAME` | `iggy` | Iggy 用户名 |
-| `TSP_IGGY_PASSWORD` | `iggy` | Iggy 密码 |
+| `TSP_IGGY_PASSWORD` | 无默认 | Iggy 密码 |
 | `TSP_TSINK_URL` | 空 | 可选 tsink HTTP 地址，如 `http://tsink:9201`；轨迹查询优先走 tsink |
 | `TSP_TSINK_TOKEN` | 空 | tsink Bearer Token |
 | `TSP_TDENGINE_URL` | 空 | TDengine taosAdapter 地址，如 `http://tdengine:6041` |
 | `TSP_TDENGINE_USER` | `root` | TDengine 用户名 |
-| `TSP_TDENGINE_PASSWORD` | `taosdata` | TDengine 密码 |
+| `TSP_TDENGINE_PASSWORD` | 无默认 | TDengine 密码 |
 | `TSP_TDENGINE_DATABASE` | `tsp` | TDengine 数据库名 |
 | `TSP_WALRUS_ADDR` | 空 | 可选 Walrus TCP 地址，如 `127.0.0.1:8080` |
 | `TSP_WALRUS_TOPIC` | `tsp-events` | Walrus 归档 topic |
@@ -442,7 +442,7 @@ export TSP_JWT_PUBLIC_KEY_FILE=/etc/tsp/jwt-public.pem
 export TSP_REDIS_URL='rediss://:password@redis:6379/0'
 export TSP_JT808_TLS_CERT=/etc/tsp/jt808-cert.pem
 export TSP_JT808_TLS_KEY=/etc/tsp/jt808-key.pem
-export TSP_ADMIN_PASSWORD='首次启动的管理员长密码'
+export TSP_ADMIN_PASSWORD="$(cat /run/secrets/tsp-admin-password)"
 export TSP_CORS_ORIGINS='https://tsp.example.com'
 ```
 

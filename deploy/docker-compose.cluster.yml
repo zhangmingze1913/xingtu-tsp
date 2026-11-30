@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: tsp
       POSTGRES_USER: tsp
-      POSTGRES_PASSWORD: tsp-dev-password
+      POSTGRES_PASSWORD: ${TSP_DB_PASSWORD:?set TSP_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -35,11 +35,11 @@ services:
     environment: &api-env
       TSP_BIND: 0.0.0.0:8090
       TSP_JT808_ADDR: 0.0.0.0:18080
-      TSP_DATABASE: postgres://tsp:tsp-dev-password@postgres:5432/tsp?sslmode=disable
+      TSP_DATABASE: ${TSP_DATABASE:?set TSP_DATABASE}
       TSP_REDIS_URL: redis://redis:6379/0
       TSP_CLUSTER_MODE: "true"
       TSP_DEMO_MODE: "true"
-      TSP_JWT_SECRET: local-cluster-secret-change-me
+      TSP_JWT_SECRET: ${TSP_JWT_SECRET:?set TSP_JWT_SECRET}
       TSP_NODE_ID: api-a
       TSP_NODE_ROLE: api
       TSP_TIMESERIES_BACKEND: ${TSP_TIMESERIES_BACKEND:-postgres}

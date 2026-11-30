@@ -4,7 +4,7 @@
 param(
     [string]$BaseUrl = "http://127.0.0.1:8091",
     [string]$Username = "admin",
-    [string]$Password = "admin123",
+    [string]$Password = $env:TSP_ADMIN_PASSWORD,
     [int]$Sequential = 100,
     [int]$Concurrency = 10,
     [int]$PerWorker = 10

@@ -35,7 +35,7 @@ Content-Type: application/json
 ### POST /auth/login
 
 ```json
-{ "username": "admin", "password": "admin123" }
+{ "username": "admin", "password": "${TSP_ADMIN_PASSWORD}" }
 ```
 
 `200`：
@@ -487,7 +487,7 @@ xingtu_cluster_leader 1
 
 ```powershell
 $login = Invoke-RestMethod -Method Post http://127.0.0.1:8090/api/auth/login `
-  -ContentType application/json -Body '{"username":"admin","password":"admin123"}'
+  -ContentType application/json -Body "{\"username\":\"admin\",\"password\":\"$env:TSP_ADMIN_PASSWORD\"}"
 $headers = @{ Authorization = "Bearer $($login.token)" }
 Invoke-RestMethod http://127.0.0.1:8090/api/dashboard -Headers $headers
 
@@ -500,7 +500,7 @@ Invoke-RestMethod -Method Post http://127.0.0.1:8090/api/telemetry -Headers $hea
 ```bash
 TOKEN=$(curl -s http://127.0.0.1:8090/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}' | jq -r .token)
+  -d "{\"username\":\"admin\",\"password\":\"$TSP_ADMIN_PASSWORD\"}" | jq -r .token)
 
 curl -s http://127.0.0.1:8090/api/vehicles?page_size=5 \
   -H "Authorization: Bearer $TOKEN" | jq

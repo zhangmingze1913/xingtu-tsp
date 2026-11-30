@@ -118,3 +118,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [OpenAPI 3.1 契约](openapi.json)
 
 - [Python SDK](sdk/python/README.md)
+
+- [safe-anything 安全审查](SECURITY_REVIEW_SAFE_ANYTHING.md)

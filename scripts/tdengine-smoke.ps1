@@ -8,7 +8,7 @@
 param(
     [string]$Url = 'http://127.0.0.1:6041',
     [string]$User = 'root',
-    [string]$Password = 'taosdata',
+    [string]$Password = $env:TSP_TDENGINE_PASSWORD,
     [string]$Database = 'tsp',
     [string]$VehicleId = 'smoke-vehicle'
 )

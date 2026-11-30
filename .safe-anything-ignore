@@ -1,0 +1,2 @@
+# Test-only TLS fixture; generated for local mTLS tests, never a production credential.
+tests/fixtures/tls/server-key.pem
