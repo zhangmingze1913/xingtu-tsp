@@ -59,6 +59,7 @@ pub mod commands;
 pub mod dashboard;
 pub mod gb32960;
 pub mod geofences;
+pub mod jt809;
 pub mod pii_vault;
 pub mod telemetry;
 mod telemetry_queries;

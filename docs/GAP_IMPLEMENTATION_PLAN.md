@@ -549,3 +549,13 @@ Phase 5 environment audit: Kiri 2 vCPU / 10 GiB
 50k/100k/1M marked external distributed environment
 docs/SCALE_TEST_REPORT.md
 ```
+
+
+### Round 31
+
+```text
+JT809 upstream envelope persistence
+serve_with_db / serve_listener_with_db
+inbound DB + gateway test
+lib 326 / integration 61
+```

@@ -5,6 +5,7 @@
 
 use std::{io, time::Duration};
 
+use crate::db::Db;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -22,15 +23,24 @@ const MAX_FRAME_BUFFER: usize = 1024 * 1024;
 /// Serve until the listener fails. Spawned by `lib.rs` when `TSP_JT809_ADDR`
 /// is configured.
 pub async fn serve(addr: &str) -> io::Result<()> {
+    serve_with_db(addr, None).await
+}
+
+pub async fn serve_with_db(addr: &str, db: Option<Db>) -> io::Result<()> {
     let listener = TcpListener::bind(addr).await?;
-    serve_listener(listener).await
+    serve_listener_with_db(listener, db).await
 }
 
 pub async fn serve_listener(listener: TcpListener) -> io::Result<()> {
+    serve_listener_with_db(listener, None).await
+}
+
+pub async fn serve_listener_with_db(listener: TcpListener, db: Option<Db>) -> io::Result<()> {
     loop {
         let (stream, peer) = listener.accept().await?;
+        let db = db.clone();
         tokio::spawn(async move {
-            if let Err(error) = handle(stream).await {
+            if let Err(error) = handle(stream, db).await {
                 tracing::warn!(%peer, %error, "JT809 main link closed");
             }
         });
@@ -77,7 +87,7 @@ async fn acknowledge(stream: &mut TcpStream, sn: u32, result: u8) -> io::Result<
     stream.write_all(&frame.encode()).await
 }
 
-async fn handle(mut stream: TcpStream) -> io::Result<()> {
+async fn handle(mut stream: TcpStream, db: Option<Db>) -> io::Result<()> {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];
     loop {
@@ -136,8 +146,30 @@ async fn handle(mut stream: TcpStream) -> io::Result<()> {
                     return Ok(());
                 }
                 MSG_UP_DYNAMIC | MSG_UP_PLATFORM | MSG_UP_WARN => {
-                    let result = if Jt809BusinessEnvelope::decode(&frame.body).is_ok() {
-                        0
+                    let result = if let Ok(envelope) = Jt809BusinessEnvelope::decode(&frame.body) {
+                        let body_hex = envelope
+                            .data
+                            .iter()
+                            .map(|byte| format!("{byte:02x}"))
+                            .collect::<String>();
+                        match &db {
+                            Some(db) => {
+                                if let Err(error) = db
+                                    .record_jt809_inbound(
+                                        frame.msg_id,
+                                        envelope.sub_type,
+                                        &body_hex,
+                                    )
+                                    .await
+                                {
+                                    tracing::warn!(%error, "failed to persist JT809 envelope");
+                                    1
+                                } else {
+                                    0
+                                }
+                            }
+                            None => 0,
+                        }
                     } else {
                         1
                     };
@@ -210,6 +242,40 @@ mod tests {
             }
             other => panic!("expected platform ack, got {other:?}"),
         }
+        server.abort();
+        let _ = server.await;
+    }
+
+    #[tokio::test]
+    async fn upstream_envelope_is_persisted() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let db = Db::in_memory().await.expect("db");
+        let server = tokio::spawn({
+            let db = db.clone();
+            async move { serve_listener_with_db(listener, Some(db)).await }
+        });
+        let login = Jt809Login {
+            user_id: 1,
+            password: "secret".to_string(),
+            center_id: 1,
+            down_link_ip: "127.0.0.1".to_string(),
+            down_link_port: 9001,
+        };
+        let mut connection = Jt809Connection::connect_and_login(&addr.to_string(), &login, 4)
+            .await
+            .expect("login");
+        let body = Jt809BusinessEnvelope {
+            sub_type: SUB_REALTIME_LOCATION,
+            data: vec![1, 2, 3],
+        }
+        .encode();
+        connection
+            .send_frame(MSG_UP_DYNAMIC, body)
+            .await
+            .expect("business");
+        let _ = connection.receive().await.expect("ack");
+        assert_eq!(db.count_jt809_inbound().await.expect("count"), 1);
         server.abort();
         let _ = server.await;
     }

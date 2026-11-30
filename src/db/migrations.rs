@@ -242,6 +242,17 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0028_jt809_inbound",
+            "CREATE TABLE IF NOT EXISTS jt809_inbound_messages (
+                 id VARCHAR(64) PRIMARY KEY,
+                 msg_id INTEGER NOT NULL,
+                 sub_type INTEGER NOT NULL,
+                 body TEXT NOT NULL,
+                 received_at VARCHAR(40) NOT NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0024_webhooks",
             "CREATE TABLE IF NOT EXISTS webhooks (
                  id VARCHAR(64) PRIMARY KEY,

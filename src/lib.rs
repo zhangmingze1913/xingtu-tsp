@@ -101,8 +101,11 @@ pub async fn run(config: Config) -> AppResult<()> {
     }
 
     if let Ok(addr) = std::env::var("TSP_JT809_ADDR") {
+        let db = state.db.clone();
         tokio::spawn(async move {
-            if let Err(error) = crate::standards::jt809_gateway::serve(&addr).await {
+            if let Err(error) =
+                crate::standards::jt809_gateway::serve_with_db(&addr, Some(db)).await
+            {
                 tracing::error!(%error, "JT/T 809 main-link listener stopped");
             }
         });
