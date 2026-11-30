@@ -135,6 +135,16 @@ async fn webhook_test_delivery_is_signed_and_retried() {
     assert_eq!(deliveries["items"].as_array().expect("items").len(), 1);
     assert_eq!(deliveries["items"][0]["status"], "delivered");
     assert_eq!(deliveries["items"][0]["attempts"], 3);
+    let (status, audit) = common::request(
+        &app,
+        Method::GET,
+        "/api/audit?action=webhook.test",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{audit}");
+    assert!(!audit["items"].as_array().expect("items").is_empty());
 }
 
 #[derive(Clone)]
@@ -285,6 +295,16 @@ async fn failed_delivery_can_be_replayed() {
     )
     .await;
     assert_eq!(after["items"].as_array().expect("items").len(), 2);
+    let (status, audit) = common::request(
+        &app,
+        Method::GET,
+        "/api/audit?action=webhook.replay",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{audit}");
+    assert!(!audit["items"].as_array().expect("items").is_empty());
 }
 
 #[tokio::test]

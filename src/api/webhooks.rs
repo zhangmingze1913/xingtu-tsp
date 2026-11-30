@@ -191,6 +191,16 @@ pub async fn test(
     {
         tracing::warn!(%error, webhook = %hook.id, "failed to record webhook delivery");
     }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "webhook.test",
+            &hook.id,
+            "",
+        )
+        .await?;
     Ok(Json(json!({
         "attempts": outcome.attempts,
         "status": outcome.status,
@@ -257,6 +267,16 @@ pub async fn replay(
             outcome.delivered,
             outcome.attempts,
             outcome.error.as_deref(),
+        )
+        .await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "webhook.replay",
+            &hook.id,
+            &format!("delivery={}", delivery.id),
         )
         .await?;
     Ok(Json(json!({

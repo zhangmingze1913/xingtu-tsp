@@ -191,6 +191,6 @@ target=<parent>-><child>
 Webhook 创建/删除写：
 
 ```text
-action=webhook.create | webhook.delete
+action=webhook.create | webhook.delete | webhook.test | webhook.replay
 target=<webhook id>
 ```
