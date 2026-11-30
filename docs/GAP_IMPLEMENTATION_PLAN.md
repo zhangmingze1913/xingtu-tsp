@@ -613,3 +613,12 @@ reseller hierarchy cycle detection
 400 on cycle
 lib 328 / integration 63
 ```
+
+
+### Round 38
+
+```text
+reseller child usage rollup
+estimated reseller cost
+lib 328 / integration 63
+```

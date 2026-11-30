@@ -154,3 +154,48 @@ pub async fn org_usage(
         }).collect::<Vec<_>>()
     })))
 }
+
+pub async fn reseller_usage(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(parent): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    let mappings = state.db.list_resellers().await?;
+    let children: Vec<String> = mappings
+        .into_iter()
+        .filter(|(parent_org, _)| parent_org == &parent)
+        .map(|(_, child_org)| child_org)
+        .collect();
+    if children.is_empty() {
+        return Err(AppError::not_found("reseller has no child organizations"));
+    }
+    let rows = state.db.org_api_usage().await?;
+    let rate = state.config.billing_rate_per_1k_requests;
+    let items: Vec<Value> = rows
+        .into_iter()
+        .filter(|row| children.contains(&row.org_name))
+        .map(|row| {
+            let cost = (row.requests as f64 / 1000.0) * rate;
+            json!({
+                "org_name": row.org_name,
+                "day": row.day,
+                "requests": row.requests,
+                "estimated_cost": (cost * 10000.0).round() / 10000.0
+            })
+        })
+        .collect();
+    let total: i64 = items
+        .iter()
+        .map(|item| item["requests"].as_i64().unwrap_or(0))
+        .sum();
+    let estimated: f64 = (total as f64 / 1000.0) * rate;
+    Ok(Json(json!({
+        "parent_org": parent,
+        "children": children,
+        "rate_per_1k_requests": rate,
+        "total_requests": total,
+        "estimated_cost": (estimated * 10000.0).round() / 10000.0,
+        "items": items
+    })))
+}

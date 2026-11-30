@@ -141,3 +141,19 @@ GET  /api/resellers
 环检测：child 已能到达 parent 时返回 400，避免 A→B→A。
 
 当前仅结构映射，不做分账/结算。
+
+
+## Reseller 汇总用量
+
+```http
+GET /api/usage/reseller/{parent_org}
+Authorization: Bearer <admin>
+```
+
+聚合所有 child org 的 API 日用量：
+
+```json
+{"parent_org":"Partner","children":["Org-A"],"total_requests":2,"estimated_cost":0.001,"items":[...]}
+```
+
+仅估算，不是结算账单。
