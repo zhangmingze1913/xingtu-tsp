@@ -75,6 +75,7 @@ pub fn test_config() -> Config {
         brand_primary_color: "#22d3ee".to_string(),
         max_api_keys_per_org: 1,
         max_webhooks_per_org: 1,
+        max_api_requests_per_day: 2,
         api_keys: vec![ApiKeyConfig {
             key_sha256: {
                 use sha2::{Digest, Sha256};

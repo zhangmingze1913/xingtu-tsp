@@ -110,3 +110,24 @@ async fn rotating_api_key_invalidates_old_key() {
     let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", &new_key).await;
     assert_eq!(status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn daily_api_key_quota_returns_429() {
+    let (app, _state) = common::setup().await;
+    let token = common::login(&app).await;
+    let (_, created) = common::request(
+        &app,
+        Method::POST,
+        "/api/api-keys",
+        Some(&token),
+        Some(serde_json::json!({"name":"quota","role":"viewer","org_name":""})),
+    )
+    .await;
+    let key = created["key"].as_str().expect("key");
+    for _ in 0..2 {
+        let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", key).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    let (status, _) = common::request_api_key(&app, Method::GET, "/api/vehicles", key).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}

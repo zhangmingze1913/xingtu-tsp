@@ -94,3 +94,13 @@ Authorization: Bearer <admin>
 ```
 
 用于后续调用量配额/计费。
+
+
+## 日调用配额
+
+```text
+TSP_MAX_API_REQUESTS_PER_DAY=1000000
+0 = 不限制
+```
+
+超限返回 429 `rate_limited`。测试配置为 2。

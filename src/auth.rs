@@ -115,6 +115,17 @@ impl FromRequestParts<AppState> for AuthUser {
                 if let Err(error) = state.db.touch_api_key(&key.id).await {
                     tracing::debug!(%error, "API key last_used update failed");
                 }
+                let limit = state.config.max_api_requests_per_day;
+                if limit > 0 {
+                    let used = state.db.api_key_requests_today(&key.id).await?;
+                    if used >= limit {
+                        return Err(AppError::new(
+                            StatusCode::TOO_MANY_REQUESTS,
+                            "rate_limited",
+                            "daily API key request quota exceeded",
+                        ));
+                    }
+                }
                 if let Err(error) = state.db.record_api_key_use(&key.id).await {
                     tracing::debug!(%error, "API key usage update failed");
                 }

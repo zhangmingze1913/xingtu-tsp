@@ -45,6 +45,20 @@ impl Db {
         Ok(())
     }
 
+    pub async fn api_key_requests_today(&self, id: &str) -> AppResult<i64> {
+        let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let row = self
+            .query(
+                "SELECT requests FROM api_key_usage
+                 WHERE api_key_id = ?1 AND day = ?2",
+            )
+            .bind(id)
+            .bind(day)
+            .fetch_optional(self.pool())
+            .await?;
+        Ok(row.map(|row| row.get(0)).unwrap_or(0))
+    }
+
     pub async fn list_api_key_usage(&self, id: &str) -> AppResult<Vec<(String, i64)>> {
         let rows = self
             .query(

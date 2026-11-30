@@ -135,6 +135,8 @@ pub struct Config {
     pub api_keys: Vec<ApiKeyConfig>,
     pub max_api_keys_per_org: usize,
     pub max_webhooks_per_org: usize,
+    /// 0 disables the daily request quota.
+    pub max_api_requests_per_day: i64,
 }
 
 fn parse_api_keys() -> Vec<ApiKeyConfig> {
@@ -349,6 +351,10 @@ impl Config {
                 .ok()
                 .and_then(|value| value.parse().ok())
                 .unwrap_or(100),
+            max_api_requests_per_day: env::var("TSP_MAX_API_REQUESTS_PER_DAY")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(1_000_000),
             jt808_allowed_cidrs: env::var("TSP_JT808_ALLOWED_CIDRS")
                 .ok()
                 .map(|value| {
