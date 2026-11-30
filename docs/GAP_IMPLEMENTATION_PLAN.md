@@ -490,3 +490,13 @@ GET /api/webhooks/{id}/deliveries
 failed delivery dead-letter record test
 lib 322 / integration 59
 ```
+
+
+### Round 25
+
+```text
+failed webhook delivery replay
+only failed status allowed
+new delivery record
+lib 322 / integration 60
+```

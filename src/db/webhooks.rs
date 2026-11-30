@@ -159,6 +159,29 @@ impl Db {
         Ok(id)
     }
 
+    pub async fn webhook_delivery(&self, id: &str) -> AppResult<Option<WebhookDelivery>> {
+        let row = self
+            .query(
+                "SELECT id, webhook_id, event, payload, status, attempts, last_error,
+                        created_at, delivered_at
+                 FROM webhook_deliveries WHERE id = ?1",
+            )
+            .bind(id)
+            .fetch_optional(self.pool())
+            .await?;
+        Ok(row.map(|row| WebhookDelivery {
+            id: row.get(0),
+            webhook_id: row.get(1),
+            event: row.get(2),
+            payload: row.get(3),
+            status: row.get(4),
+            attempts: row.get(5),
+            last_error: row.get(6),
+            created_at: row.get(7),
+            delivered_at: row.get(8),
+        }))
+    }
+
     pub async fn list_webhook_deliveries(
         &self,
         webhook_id: &str,

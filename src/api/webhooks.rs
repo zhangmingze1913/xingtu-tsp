@@ -195,6 +195,51 @@ pub async fn deliveries(
     })))
 }
 
+pub async fn replay(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((id, delivery_id)): Path<(String, String)>,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    let hook = state
+        .db
+        .webhook(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("webhook not found"))?;
+    let delivery = state
+        .db
+        .webhook_delivery(&delivery_id)
+        .await?
+        .ok_or_else(|| AppError::not_found("delivery not found"))?;
+    if delivery.webhook_id != hook.id {
+        return Err(AppError::bad_request("delivery does not belong to webhook"));
+    }
+    if delivery.status != "failed" {
+        return Err(AppError::bad_request(
+            "only failed deliveries can be replayed",
+        ));
+    }
+    let outcome = services::webhook::deliver(&hook, &delivery.event, &delivery.payload).await;
+    let new_id = state
+        .db
+        .record_webhook_delivery(
+            &hook.id,
+            &delivery.event,
+            &delivery.payload,
+            outcome.delivered,
+            outcome.attempts,
+            outcome.error.as_deref(),
+        )
+        .await?;
+    Ok(Json(json!({
+        "delivery_id": new_id,
+        "replayed_from": delivery.id,
+        "attempts": outcome.attempts,
+        "status": outcome.status,
+        "delivered": outcome.delivered
+    })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

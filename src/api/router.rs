@@ -28,6 +28,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/webhooks/{id}", axum::routing::delete(webhooks::delete))
         .route("/webhooks/{id}/test", post(webhooks::test))
         .route("/webhooks/{id}/deliveries", get(webhooks::deliveries))
+        .route(
+            "/webhooks/{id}/deliveries/{delivery_id}/replay",
+            post(webhooks::replay),
+        )
         .route("/branding/{org}", put(branding::put))
         .route("/ready", get(health::ready))
         .route("/metrics", get(cluster::metrics))

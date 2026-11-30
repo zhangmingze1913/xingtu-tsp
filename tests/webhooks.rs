@@ -183,3 +183,70 @@ async fn alert_is_delivered_to_webhook() {
     assert_eq!(events[0].0, "alert");
     assert!(events[0].1.contains("alert-test"));
 }
+
+async fn always_fail() -> StatusCode {
+    StatusCode::INTERNAL_SERVER_ERROR
+}
+
+#[tokio::test]
+async fn failed_delivery_can_be_replayed() {
+    std::env::set_var("TSP_WEBHOOK_ALLOW_PRIVATE", "1");
+    let receiver_app = Router::new().route("/fail", post(always_fail));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, receiver_app).await;
+    });
+    let (app, _state) = common::setup().await;
+    let token = common::login(&app).await;
+    let (status, hook) = common::request(
+        &app,
+        Method::POST,
+        "/api/webhooks",
+        Some(&token),
+        Some(json!({"url": format!("http://{addr}/fail")})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{hook}");
+    let id = hook["id"].as_str().expect("id").to_string();
+    let (_, result) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/webhooks/{id}/test"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(result["delivered"], false);
+    let (_, deliveries) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/webhooks/{id}/deliveries"),
+        Some(&token),
+        None,
+    )
+    .await;
+    let delivery_id = deliveries["items"][0]["id"].as_str().expect("delivery");
+    let (status, replay) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/webhooks/{id}/deliveries/{delivery_id}/replay"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{replay}");
+    assert_eq!(replay["delivered"], false);
+    assert_eq!(replay["attempts"], 3);
+    let (_, after) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/webhooks/{id}/deliveries"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(after["items"].as_array().expect("items").len(), 2);
+}

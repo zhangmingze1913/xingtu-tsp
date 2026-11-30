@@ -58,3 +58,15 @@ SSRF 防护：拒绝 loopback/私网/链路本地/未指定/组播
 域名白名单/出站代理
 租户级 webhook
 ```
+
+
+## 死信重放
+
+```http
+POST /api/webhooks/{id}/deliveries/{delivery_id}/replay
+Authorization: Bearer <admin>
+```
+
+仅 `status=failed` 可重放；成功投递返回 400。
+
+重放复用原 event/payload，生成新的 delivery 记录。
