@@ -218,3 +218,13 @@ API key/branding/webhook/reseller/usage/audit helpers
 3 unittest cases with local HTTP mock
 Rust baseline unchanged 334 lib / 67 integration
 ```
+
+
+### Round 12
+
+```text
+Python SDK webhook create body test
+Python SDK reseller assign body test
+5 Python unittest cases
+Rust baseline unchanged 334 lib / 67 integration
+```

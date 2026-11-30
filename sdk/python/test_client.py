@@ -30,6 +30,10 @@ class Handler(BaseHTTPRequestHandler):
         Handler.calls.append(("POST", self.path, dict(self.headers), body))
         if self.path == "/api/api-keys":
             self._respond(201, {"id": "key-1", "key": "tsp_secret"})
+        elif self.path == "/api/webhooks":
+            self._respond(201, {"id": "hook-1", "secret": "whsec_x"})
+        elif self.path == "/api/resellers":
+            self._respond(201, {"parent_org": "Partner", "child_org": "Org-A"})
         else:
             self._respond(401, {"error": {"code": "unauthorized"}})
 
@@ -71,6 +75,25 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(path, "/api/api-keys")
         self.assertEqual(headers.get("Authorization"), "Bearer jwt")
         self.assertEqual(json.loads(body)["org_name"], "Org-A")
+
+
+    def test_create_webhook_body(self):
+        client = Client(self.base, token="jwt")
+        created = client.create_webhook("https://example.com/hook", "whsec_test")
+        self.assertEqual(created["id"], "hook-1")
+        _, path, _, body = Handler.calls[0]
+        self.assertEqual(path, "/api/webhooks")
+        payload = json.loads(body)
+        self.assertEqual(payload["url"], "https://example.com/hook")
+        self.assertEqual(payload["secret"], "whsec_test")
+
+    def test_assign_reseller_body(self):
+        client = Client(self.base, token="jwt")
+        assigned = client.assign_reseller("Partner", "Org-A")
+        self.assertEqual(assigned["child_org"], "Org-A")
+        _, path, _, body = Handler.calls[0]
+        self.assertEqual(path, "/api/resellers")
+        self.assertEqual(json.loads(body)["parent_org"], "Partner")
 
     def test_http_error_raises(self):
         client = Client(self.base)
