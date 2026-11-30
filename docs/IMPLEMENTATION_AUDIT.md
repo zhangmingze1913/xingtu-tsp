@@ -3,11 +3,11 @@
 ## 1. 基线
 
 ```text
-lib tests          329 passed
-integration tests  65 passed
+lib tests          334 passed
+integration tests  67 passed
 fmt                clean
 clippy --all-targets clean
-HEAD               6027c41
+HEAD               4d8db27
 ```
 
 ```text
@@ -45,7 +45,7 @@ SQLite / PostgreSQL / Kingbase / MySQL
 未完成：
 
 ```text
-0x0200 剩余常用 TLV（里程/油量/胎压/温度/IO/模拟量/信号等）
+0x0205/全量 TLV 字段表（里程/油量/胎压/温度/IO/模拟量/信号等）
 ```
 
 原因：
@@ -152,7 +152,7 @@ HTTP+JT808 443 req/s, p95 8.5ms
 未通过：
 
 ```text
-50k 单机（源端口/2vCPU/10GB）
+50k 单机（源端口/2vCPU/10GB；压测 provisioning 也未内置）
 100k
 1M
 ```
