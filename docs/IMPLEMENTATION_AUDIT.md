@@ -3,11 +3,11 @@
 ## 1. 基线
 
 ```text
-lib tests          328 passed
-integration tests  64 passed
+lib tests          329 passed
+integration tests  65 passed
 fmt                clean
 clippy --all-targets clean
-HEAD               5171c62
+HEAD               6027c41
 ```
 
 ```text
@@ -128,13 +128,14 @@ delivery 持久化/失败记录/手动重放/自动死信
 Webhook 数量配额
 Reseller parent/child + 环检测 + 删除 + 汇总用量
 API key/reseller/webhook 管理审计
+组织集成配置清理（org.purge，保留车辆/用户/遥测）
 ```
 
 未完成：
 
 ```text
 实际分账/结算/支付
-组织生命周期（删除级联）
+组织软删除/恢复/属主
 reseller 层级深度/审计报表
 Webhook test/replay 审计
 ```
