@@ -104,3 +104,26 @@ TSP_MAX_API_REQUESTS_PER_DAY=1000000
 ```
 
 超限返回 429 `rate_limited`。测试配置为 2。
+
+
+## 组织级用量/估算费用
+
+```http
+GET /api/usage/org
+Authorization: Bearer <admin>
+```
+
+按 org/day 汇总 API key 请求数：
+
+```json
+{"rate_per_1k_requests":0.5,"items":[{"org_name":"Org-A","day":"2026-11-30","requests":2,"estimated_cost":0.001}]}
+```
+
+费率：
+
+```text
+TSP_BILLING_RATE_PER_1K_REQUESTS=0.5
+0 = 不计费
+```
+
+仅为估算边界，不是账单/结算。

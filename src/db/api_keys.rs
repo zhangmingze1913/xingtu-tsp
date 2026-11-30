@@ -18,6 +18,13 @@ pub struct ApiKeyRecord {
     pub revoked_at: Option<String>,
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OrgApiUsage {
+    pub org_name: String,
+    pub day: String,
+    pub requests: i64,
+}
+
 impl Db {
     pub async fn record_api_key_use(&self, id: &str) -> AppResult<()> {
         let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
@@ -43,6 +50,28 @@ impl Db {
             .await?;
         }
         Ok(())
+    }
+
+    pub async fn org_api_usage(&self) -> AppResult<Vec<OrgApiUsage>> {
+        let rows = self
+            .query(
+                "SELECT k.org_name, u.day, SUM(u.requests)
+                 FROM api_key_usage u
+                 JOIN api_keys k ON k.id = u.api_key_id
+                 GROUP BY k.org_name, u.day
+                 ORDER BY u.day DESC, k.org_name
+                 LIMIT 500",
+            )
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| OrgApiUsage {
+                org_name: row.get(0),
+                day: row.get(1),
+                requests: row.get(2),
+            })
+            .collect())
     }
 
     pub async fn api_key_requests_today(&self, id: &str) -> AppResult<i64> {

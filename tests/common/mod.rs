@@ -76,6 +76,7 @@ pub fn test_config() -> Config {
         max_api_keys_per_org: 1,
         max_webhooks_per_org: 1,
         max_api_requests_per_day: 2,
+        billing_rate_per_1k_requests: 0.5,
         api_keys: vec![ApiKeyConfig {
             key_sha256: {
                 use sha2::{Digest, Sha256};

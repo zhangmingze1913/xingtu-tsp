@@ -137,6 +137,8 @@ pub struct Config {
     pub max_webhooks_per_org: usize,
     /// 0 disables the daily request quota.
     pub max_api_requests_per_day: i64,
+    /// Estimated billing rate per 1,000 API requests. 0 disables costing.
+    pub billing_rate_per_1k_requests: f64,
 }
 
 fn parse_api_keys() -> Vec<ApiKeyConfig> {
@@ -355,6 +357,10 @@ impl Config {
                 .ok()
                 .and_then(|value| value.parse().ok())
                 .unwrap_or(1_000_000),
+            billing_rate_per_1k_requests: env::var("TSP_BILLING_RATE_PER_1K_REQUESTS")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(0.0),
             jt808_allowed_cidrs: env::var("TSP_JT808_ALLOWED_CIDRS")
                 .ok()
                 .map(|value| {

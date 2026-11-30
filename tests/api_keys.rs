@@ -59,6 +59,14 @@ async fn admin_can_create_use_and_revoke_api_key() {
         .expect("items")
         .iter()
         .any(|row| row["requests"].as_i64().unwrap_or(0) >= 1));
+    let (status, org_usage) =
+        common::request(&app, Method::GET, "/api/usage/org", Some(&token), None).await;
+    assert_eq!(status, StatusCode::OK, "{org_usage}");
+    assert!(org_usage["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .any(|row| row["requests"].as_i64().unwrap_or(0) >= 1));
     let (status, listed) =
         common::request(&app, Method::GET, "/api/api-keys", Some(&token), None).await;
     assert_eq!(status, StatusCode::OK);

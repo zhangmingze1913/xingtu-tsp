@@ -133,3 +133,24 @@ pub async fn usage(
         })).collect::<Vec<_>>()
     })))
 }
+
+pub async fn org_usage(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    let rate = state.config.billing_rate_per_1k_requests;
+    let rows = state.db.org_api_usage().await?;
+    Ok(Json(json!({
+        "rate_per_1k_requests": rate,
+        "items": rows.into_iter().map(|row| {
+            let cost = (row.requests as f64 / 1000.0) * rate;
+            json!({
+                "org_name": row.org_name,
+                "day": row.day,
+                "requests": row.requests,
+                "estimated_cost": (cost * 10000.0).round() / 10000.0
+            })
+        }).collect::<Vec<_>>()
+    })))
+}
