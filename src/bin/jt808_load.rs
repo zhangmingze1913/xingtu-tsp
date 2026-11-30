@@ -193,6 +193,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "JT808 load: {terminals} terminals from {start_index}, {heartbeats} heartbeats, {locations} locations, gateway {address}"
     );
+    if locations > 0 {
+        println!(
+            "WARNING: TSP_LOAD_LOCATIONS requires terminals pre-bound to vehicles; unbound terminals will fail 0x0200"
+        );
+    }
     let ok = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
     let mut tasks = Vec::with_capacity(terminals);

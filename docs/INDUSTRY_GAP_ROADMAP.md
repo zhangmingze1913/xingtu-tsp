@@ -228,3 +228,12 @@ Python SDK reseller assign body test
 5 Python unittest cases
 Rust baseline unchanged 334 lib / 67 integration
 ```
+
+
+### Round 13
+
+```text
+local full-chain attempt: 0x0200 requires pre-bound terminals
+jt808_load warning added; provisioning remains external
+no overclaim of full-chain result
+```
