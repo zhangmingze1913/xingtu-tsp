@@ -1073,6 +1073,20 @@ mod flag_tests {
     }
 
     #[test]
+    fn location_batch_rejects_invalid_tlv_item() {
+        let mut item = vec![0u8; 28];
+        item[4..8].copy_from_slice(&2u32.to_be_bytes());
+        item[22..28].copy_from_slice(&[0x26, 0x11, 0x23, 0x12, 0x00, 0x00]);
+        item.extend_from_slice(&[0x31, 0x02, 0x00, 0x00]); // satellite TLV must be 1 byte
+        let mut body = Vec::new();
+        body.extend_from_slice(&1u16.to_be_bytes());
+        body.push(0);
+        body.extend_from_slice(&(item.len() as u16).to_be_bytes());
+        body.extend_from_slice(&item);
+        assert!(parse_location_batch_typed(&body).is_err());
+    }
+
+    #[test]
     fn location_batch_preserves_type_and_rejects_trailing() {
         let mut item = vec![0u8; 28];
         item[4..8].copy_from_slice(&2u32.to_be_bytes());

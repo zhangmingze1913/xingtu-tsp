@@ -181,3 +181,12 @@ duplicate fragmented 0x0704 batch retransmission
 telemetry stays 4 (no duplicates)
 matrix updated
 ```
+
+
+### Round 8
+
+```text
+0x0704 batch item with wrong-length TLV rejects whole batch
+location_batch_rejects_invalid_tlv_item
+lib 332 / integration 67
+```
