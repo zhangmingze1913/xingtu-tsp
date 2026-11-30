@@ -510,3 +510,12 @@ signature covers timestamp.body
 receiver-side HMAC verification test
 lib 322 / integration 60
 ```
+
+
+### Round 27
+
+```text
+webhook delivery-time DNS re-resolve and IP pinning
+private target rejection test
+lib 323 / integration 60
+```

@@ -30,20 +30,67 @@ fn sign(secret: &str, timestamp: i64, body: &[u8]) -> String {
     )
 }
 
+fn allow_private() -> bool {
+    std::env::var("TSP_WEBHOOK_ALLOW_PRIVATE")
+        .map(|value| matches!(value.as_str(), "1" | "true" | "on" | "yes"))
+        .unwrap_or(false)
+}
+
+fn forbidden(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ip) => {
+            ip.is_private()
+                || ip.is_loopback()
+                || ip.is_link_local()
+                || ip.is_unspecified()
+                || ip.is_broadcast()
+                || ip.is_multicast()
+        }
+        std::net::IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local()
+                || ip.is_multicast()
+        }
+    }
+}
+
+/// Re-resolve at delivery time and pin the client to the validated address.
+/// This closes the create-time-only DNS rebinding gap.
+async fn delivery_client(url: &str) -> Result<reqwest::Client, String> {
+    let parsed = reqwest::Url::parse(url).map_err(|error| error.to_string())?;
+    let builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5));
+    if allow_private() {
+        return builder.build().map_err(|error| error.to_string());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "missing host".to_string())?;
+    let port = parsed.port_or_known_default().unwrap_or(443);
+    let addrs = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|error| error.to_string())?;
+    let Some(addr) = addrs.into_iter().find(|addr| !forbidden(addr.ip())) else {
+        return Err("webhook host resolves to a private address".to_string());
+    };
+    builder
+        .resolve(host, addr)
+        .build()
+        .map_err(|error| error.to_string())
+}
+
 pub async fn deliver(hook: &WebhookRecord, event: &str, payload: &str) -> DeliveryOutcome {
     let timestamp = chrono::Utc::now().timestamp();
     let signature = sign(&hook.secret, timestamp, payload.as_bytes());
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
-        .build()
-    {
+    let client = match delivery_client(&hook.url).await {
         Ok(client) => client,
         Err(error) => {
             return DeliveryOutcome {
                 attempts: 0,
                 status: None,
                 delivered: false,
-                error: Some(error.to_string()),
+                error: Some(error),
             };
         }
     };
@@ -151,4 +198,29 @@ pub fn spawn_alert_dispatcher(state: AppState) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn delivery_rechecks_private_targets() {
+        std::env::remove_var("TSP_WEBHOOK_ALLOW_PRIVATE");
+        let hook = WebhookRecord {
+            id: "hook".to_string(),
+            org_name: String::new(),
+            url: "http://127.0.0.1:9/hook".to_string(),
+            secret: "secret".to_string(),
+            active: true,
+            created_at: String::new(),
+        };
+        let outcome = deliver(&hook, "alert", "{}").await;
+        assert!(!outcome.delivered);
+        assert_eq!(outcome.attempts, 0);
+        assert!(outcome
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("private")));
+    }
 }
