@@ -208,3 +208,13 @@ lib 333 / integration 67
 encode_location_response roundtrip
 lib 334 / integration 67
 ```
+
+
+### Round 11
+
+```text
+zero-dependency Python SDK
+API key/branding/webhook/reseller/usage/audit helpers
+3 unittest cases with local HTTP mock
+Rust baseline unchanged 334 lib / 67 integration
+```

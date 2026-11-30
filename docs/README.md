@@ -116,3 +116,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [业界差距补齐规划](INDUSTRY_GAP_ROADMAP.md)
 
 - [OpenAPI 3.1 契约](openapi.json)
+
+- [Python SDK](sdk/python/README.md)
