@@ -559,3 +559,11 @@ serve_with_db / serve_listener_with_db
 inbound DB + gateway test
 lib 326 / integration 61
 ```
+
+
+### Round 32
+
+```text
+jt808_load TSP_LOAD_START_INDEX
+disjoint terminal ranges for multi-generator runs
+```

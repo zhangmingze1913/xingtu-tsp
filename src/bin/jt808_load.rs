@@ -53,8 +53,13 @@ async fn exchange(
     Ok(parse_frame(&buffer[..read])?)
 }
 
+fn phone_for(start_index: usize, index: usize) -> String {
+    format!("99000{:07}", start_index + index)
+}
+
 async fn terminal(
     address: String,
+    start_index: usize,
     index: usize,
     heartbeats: usize,
     hold: Duration,
@@ -64,7 +69,7 @@ async fn terminal(
     if !stagger.is_zero() {
         tokio::time::sleep(stagger * index as u32).await;
     }
-    let phone = format!("99000{index:07}");
+    let phone = phone_for(start_index, index);
     let mut stream = TcpStream::connect(&address).await?;
     stream.set_nodelay(true)?;
 
@@ -148,7 +153,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
     let stagger = Duration::from_millis(stagger_ms);
-    println!("JT808 load: {terminals} terminals, {heartbeats} heartbeats, gateway {address}");
+    let start_index: usize = std::env::var("TSP_LOAD_START_INDEX")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    println!(
+        "JT808 load: {terminals} terminals from {start_index}, {heartbeats} heartbeats, gateway {address}"
+    );
     let ok = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
     let mut tasks = Vec::with_capacity(terminals);
@@ -157,7 +168,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ok = ok.clone();
         let failed = failed.clone();
         tasks.push(tokio::spawn(async move {
-            match terminal(address, index, heartbeats, hold, timeout, stagger).await {
+            match terminal(
+                address,
+                start_index,
+                index,
+                heartbeats,
+                hold,
+                timeout,
+                stagger,
+            )
+            .await
+            {
                 Ok(()) => {
                     ok.fetch_add(1, Ordering::Relaxed);
                 }

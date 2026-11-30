@@ -72,3 +72,23 @@ PostgreSQL/Redis 分片
 ```
 
 1M 连接必须在分布式环境验证后单独声明，当前不声明。
+
+
+## 分布式压测编排
+
+`jt808_load` 支持终端编号分片：
+
+```text
+TSP_LOAD_START_INDEX=10000
+TSP_LOAD_TERMINALS=10000
+```
+
+多台压测机使用不同 START_INDEX，避免重复注册同一批终端。
+
+仍需：
+
+```text
+多源公网 IP
+每台压测机独立端口范围
+网关多副本
+```
