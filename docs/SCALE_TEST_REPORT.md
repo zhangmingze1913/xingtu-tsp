@@ -181,4 +181,13 @@ PostgreSQL 默认 AnyPool max=10、acquire=15s
 调大 max=100、acquire=60s 并关闭 demo 模拟器后 200/200
 ```
 
+代码默认值已修正（2026-12-13）：
+
+```text
+SQLite    max=10, acquire=30s
+PostgreSQL/MySQL max=50, acquire=30s
+TSP_DB_MAX_CONNECTIONS / TSP_DB_ACQUIRE_TIMEOUT_SECS 仍可覆盖
+```
+
+
 这不是 20k/50k/1M；仍是本地 SQLite/PG/MySQL 小规模全链路验证。

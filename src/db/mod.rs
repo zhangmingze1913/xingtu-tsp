@@ -105,6 +105,17 @@ pub enum Backend {
     Mysql,
 }
 
+fn default_max_connections(backend: Backend) -> u32 {
+    match backend {
+        Backend::Sqlite => 10,
+        Backend::Postgres | Backend::Mysql => 50,
+    }
+}
+
+fn default_acquire_timeout_secs() -> u64 {
+    30
+}
+
 fn kingbase_url_from(raw: &str) -> String {
     for prefix in ["kingbase8://", "kingbasees://", "kingbase://"] {
         if let Some(rest) = raw.strip_prefix(prefix) {
@@ -208,13 +219,13 @@ impl Db {
                 .ok()
                 .and_then(|value| value.parse::<u32>().ok())
                 .map(|value| value.clamp(2, 500))
-                .unwrap_or(10)
+                .unwrap_or_else(|| default_max_connections(backend))
         };
         let acquire_timeout = std::env::var("TSP_DB_ACQUIRE_TIMEOUT_SECS")
             .ok()
             .and_then(|value| value.parse::<u64>().ok())
             .map(|value| value.clamp(1, 300))
-            .unwrap_or(15);
+            .unwrap_or_else(default_acquire_timeout_secs);
         let mut options = AnyPoolOptions::new()
             .max_connections(max_connections)
             .acquire_timeout(Duration::from_secs(acquire_timeout))
@@ -377,3 +388,16 @@ impl Db {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod pool_default_tests {
+    use super::*;
+
+    #[test]
+    fn backend_defaults_favor_networked_databases() {
+        assert_eq!(default_max_connections(Backend::Sqlite), 10);
+        assert_eq!(default_max_connections(Backend::Postgres), 50);
+        assert_eq!(default_max_connections(Backend::Mysql), 50);
+        assert_eq!(default_acquire_timeout_secs(), 30);
+    }
+}
