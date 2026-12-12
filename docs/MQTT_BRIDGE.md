@@ -58,10 +58,21 @@ json_payload_is_validated
 mqtt_urls_are_parsed
 ```
 
+实测（2026-12-12，隔离 SQLite + amqtt broker）：
+
+```text
+broker  mqtt://127.0.0.1:1883
+topic   tsp/LSVAA2A41NXMQTT01/telemetry
+发布    amqtt_pub -f payload.json
+结果    vehicle state: moving, lat/lon/speed/soc 入库
+```
+
+注意：PowerShell 直接 `-m` 传 JSON 会丢引号，测试使用 `-f` 文件发布。
+
 未完成：
 
 ```text
-本地无 Mosquitto broker，未做真实 broker 端到端
+无 Mosquitto，使用 amqtt 验证（仅本地测试）
 HJ1239 帧解析（需规范/设备）
 TLS mqtts:// / 客户端证书
 按设备鉴权/主题 ACL
