@@ -69,7 +69,7 @@ IAM 新建/重置/删除
 ## 限制
 
 ```text
-套件已入库，但未纳入 CI
+套件已入库并纳入 CI（`.github/workflows/ci.yml` e2e job）
 未覆盖移动端/视觉回归
 未做移动端
 未做视觉回归

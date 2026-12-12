@@ -133,6 +133,14 @@ Chromium headless
 无 console/page error
 ```
 
+CI：
+
+```text
+GitHub Actions run 49028216248
+test success（Rust 1.100.1 / Linux）
+e2e success（Playwright）
+```
+
 ## 4. 外部依赖 / 未完成
 
 ### 4.1 协议/设备
