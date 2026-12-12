@@ -62,7 +62,8 @@ const VIEW_META = {
   alerts: ['告警中心', '告警中心'],
   commands: ['指令中心', '指令中心'],
   terminals: ['终端管理', '终端管理'],
-  media: ['媒体播放', 'JT/T 1078 媒体']
+  media: ['媒体播放', 'JT/T 1078 媒体'],
+  iam: ['用户管理', 'IAM 用户']
 };
 
 const state = {
@@ -77,6 +78,7 @@ const state = {
   alerts: null,
   commands: null,
   terminals: [],
+  iamUsers: [],
   selectedVehicleId: null,
   selectedVehicle: null,
   liveTrajectory: [],
@@ -273,6 +275,7 @@ async function enterApp() {
   state.user = me;
   localStorage.setItem('tsp_user', JSON.stringify(me));
   applyUser();
+  $('#navIam')?.classList.toggle('hidden', me.role !== 'admin');
   showApp();
   connectWs();
   refreshClusterStatus();
@@ -418,6 +421,7 @@ async function navigate(view, options = {}) {
     else if (view === 'commands') await loadCommands();
     else if (view === 'terminals') await loadTerminals();
     else if (view === 'media') await loadMedia();
+    else if (view === 'iam') await loadIam();
   } catch (error) {
     if ($('#appView').classList.contains('hidden')) return;
     renderViewError(error);
@@ -2312,6 +2316,105 @@ function closeSidebar() {
   $('#sidebarOverlay')?.classList.remove('open');
 }
 
+
+/* ------------------------------------------------------------------- IAM */
+
+async function loadIam() {
+  const data = await api('/users');
+  state.iamUsers = data.items || [];
+  renderIam();
+}
+
+function renderIam() {
+  const rows = state.iamUsers.map((user) => `
+    <tr>
+      <td><strong>${escapeHtml(user.username)}</strong><div class="text-muted" style="font-size:9px">${escapeHtml(user.id)}</div></td>
+      <td>${escapeHtml(user.display_name)}</td>
+      <td><span class="badge badge-info">${escapeHtml(user.role)}</span></td>
+      <td>${escapeHtml(user.org_name || '—')}</td>
+      <td class="text-muted">${fmtDate(user.created_at)}</td>
+      <td>
+        <button class="btn btn-sm" data-action="reset-user" data-id="${escapeAttr(user.id)}" data-name="${escapeAttr(user.username)}">重置密码</button>
+        <button class="btn btn-sm" data-action="delete-user" data-id="${escapeAttr(user.id)}" data-name="${escapeAttr(user.username)}">删除</button>
+      </td>
+    </tr>`).join('');
+  $('#view').innerHTML = `
+    <div class="page-head">
+      <div class="page-head-copy"><h2>用户管理</h2><p>IAM 账号、角色与组织归属</p></div>
+      <div class="page-head-actions"><button class="btn btn-primary" data-action="add-user">${icon('plus')}新建用户</button></div>
+    </div>
+    <div class="panel">
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>用户名</th><th>显示名</th><th>角色</th><th>组织</th><th>创建时间</th><th>操作</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6" class="text-muted">暂无用户</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function openAddUserModal() {
+  openModal({
+    title: '新建 IAM 用户',
+    subtitle: '角色决定 API 写权限',
+    body: `<form id="userForm" class="form-grid">
+      <div class="form-field"><label>用户名 <em>*</em></label><input name="username" minlength="3" maxlength="64" placeholder="ops" required></div>
+      <div class="form-field"><label>初始密码 <em>*</em></label><input name="password" type="password" minlength="8" maxlength="128" required></div>
+      <div class="form-field"><label>显示名 <em>*</em></label><input name="display_name" maxlength="128" required></div>
+      <div class="form-field"><label>角色</label><select name="role"><option value="viewer">viewer</option><option value="operator">operator</option><option value="admin">admin</option></select></div>
+      <div class="form-field full"><label>组织 <em>*</em></label><input name="org_name" maxlength="128" placeholder="例如 星途出行 · 浦东车队" required></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-user">${icon('check')}创建</button>`
+  });
+}
+
+function openResetUserModal(id, name) {
+  openModal({
+    title: `重置 ${name} 的密码`,
+    subtitle: '旧 JWT 与 refresh token 会立即失效',
+    body: `<form id="resetPasswordForm" class="form-grid">
+      <div class="form-field full"><label>新密码 <em>*</em></label><input name="password" type="password" minlength="8" maxlength="128" required></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-reset" data-id="${escapeAttr(id)}">${icon('check')}重置</button>`
+  });
+}
+
+async function saveIamUser() {
+  const form = $('#userForm');
+  if (!form?.reportValidity()) return;
+  const payload = Object.fromEntries(new FormData(form).entries());
+  try {
+    await api('/users', { method: 'POST', body: payload });
+    closeModal();
+    toast('用户已创建');
+    await loadIam();
+  } catch (error) {
+    toast('创建失败', error.message, 'error');
+  }
+}
+
+async function saveIamPassword(id) {
+  const form = $('#resetPasswordForm');
+  if (!form?.reportValidity()) return;
+  try {
+    await api(`/users/${encodeURIComponent(id)}/password`, { method: 'PUT', body: Object.fromEntries(new FormData(form).entries()) });
+    closeModal();
+    toast('密码已重置');
+  } catch (error) {
+    toast('重置失败', error.message, 'error');
+  }
+}
+
+async function deleteIamUser(id, name) {
+  const ok = await confirmDialog({ title: '删除用户', message: `删除 ${name} 后，其 JWT 与 refresh token 立即失效。`, confirmText: '删除', danger: true });
+  if (!ok) return;
+  try {
+    await api(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    toast('用户已删除');
+    await loadIam();
+  } catch (error) {
+    toast('删除失败', error.message, 'error');
+  }
+}
+
 async function handleAction(element, event) {
   const action = element.dataset.action;
   const id = element.dataset.id;
@@ -2319,6 +2422,11 @@ async function handleAction(element, event) {
     case 'close-modal': closeModal(); break;
     case 'refresh': refreshCurrent(); break;
     case 'add-vehicle': openAddVehicleModal(); break;
+    case 'add-user': openAddUserModal(); break;
+    case 'save-user': saveIamUser(); break;
+    case 'save-reset': saveIamPassword(id); break;
+    case 'reset-user': openResetUserModal(id, element.dataset.name || ''); break;
+    case 'delete-user': deleteIamUser(id, element.dataset.name || ''); break;
     case 'add-geofence': openAddGeofenceModal(); break;
     case 'vehicle-detail': openVehicleModal(id); break;
     case 'dispatch-command': openCommandModal(id); break;
