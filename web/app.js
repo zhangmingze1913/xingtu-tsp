@@ -1191,7 +1191,7 @@ async function openVehicleModal(id) {
       <div class="mini-alert">
         <span class="dot" style="background:${owner.role === 'owner' ? '#52e0a3' : '#6fa6ff'}"></span>
         <div style="flex:1"><strong>${escapeHtml(owner.username)}</strong><span>${owner.role === 'owner' ? '车主' : '驾驶员'} · ${fmtDate(owner.bound_at)}</span></div>
-        ${canWrite() ? `<button class="icon-btn" title="解绑" data-action="unbind-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('close')}</button>` : ''}
+        ${canWrite() ? `${owner.role === 'owner' ? `<button class="icon-btn" title="转让车主" data-action="transfer-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('refresh')}</button>` : ''}<button class="icon-btn" title="解绑" data-action="unbind-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('close')}</button>` : ''}
       </div>`).join('');
     openModal({
       title: '车辆档案',
@@ -1264,6 +1264,46 @@ async function saveVehicleOwner(vehicleId) {
     await openVehicleModal(vehicleId);
   } catch (error) {
     toast('绑定失败', error.message, 'error');
+  }
+}
+
+
+async function openTransferOwnerModal(vehicleId, fromUserId) {
+  let candidates = [];
+  try {
+    candidates = (await api(`/vehicles/${encodeURIComponent(vehicleId)}/owner-candidates`)).items || [];
+  } catch (error) {
+    toast('加载候选用户失败', error.message, 'error');
+    return;
+  }
+  const options = candidates.map((user) =>
+    `<option value="${escapeAttr(user.id)}">${escapeHtml(user.username)} · ${escapeHtml(user.display_name)} (${escapeHtml(user.role)})</option>`
+  ).join('');
+  openModal({
+    title: '转让车主',
+    subtitle: '目标用户将成为 owner，原车主自动解绑',
+    body: `<form id="transferOwnerForm" class="form-grid">
+      <div class="form-field full"><label>新车主 <em>*</em></label><select name="to_user_id" required>${options || '<option value="">暂无可转让用户</option>'}</select></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-transfer" data-vehicle-id="${escapeAttr(vehicleId)}" data-user-id="${escapeAttr(fromUserId)}" ${options ? '' : 'disabled'}>${icon('check')}确认转让</button>`
+  });
+}
+
+async function saveOwnerTransfer(vehicleId, fromUserId) {
+  const form = $('#transferOwnerForm');
+  if (!form?.reportValidity()) return;
+  const toUserId = new FormData(form).get('to_user_id');
+  if (!toUserId) return;
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/owners/${encodeURIComponent(fromUserId)}/transfer`, {
+      method: 'POST',
+      body: { to_user_id: toUserId }
+    });
+    closeModal();
+    toast('车主已转让');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('转让失败', error.message, 'error');
   }
 }
 
@@ -2488,6 +2528,8 @@ async function handleAction(element, event) {
     case 'bind-owner': openBindOwnerModal(id); break;
     case 'save-owner': saveVehicleOwner(id); break;
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;
+    case 'transfer-owner': openTransferOwnerModal(element.dataset.vehicleId, element.dataset.userId); break;
+    case 'save-transfer': saveOwnerTransfer(element.dataset.vehicleId, element.dataset.userId); break;
     case 'save-user': saveIamUser(); break;
     case 'save-reset': saveIamPassword(id); break;
     case 'reset-user': openResetUserModal(id, element.dataset.name || ''); break;
