@@ -1,7 +1,12 @@
 mod common;
 
 use axum::http::{Method, StatusCode};
+use chrono::{Duration, Utc};
 use serde_json::json;
+
+fn sample_time(minutes_ago: i64) -> String {
+    (Utc::now() - Duration::minutes(minutes_ago)).to_rfc3339()
+}
 
 async fn create_vehicle(app: &axum::Router, token: &str, vin: &str, plate: &str) -> String {
     let (status, vehicle) = common::request(
@@ -53,9 +58,9 @@ async fn operations_analytics_aggregates_fleet() {
     let admin = common::login(&app).await;
     let v1 = create_vehicle(&app, &admin, "LSVAA2A41NX930001", "沪A93001").await;
     let v2 = create_vehicle(&app, &admin, "LSVAA2A41NX930002", "沪A93002").await;
-    sample(&app, &admin, &v1, "2026-12-11T08:00:00Z", 100.0).await;
-    sample(&app, &admin, &v1, "2026-12-11T08:05:00Z", 130.0).await;
-    sample(&app, &admin, &v2, "2026-12-11T08:00:00Z", 50.0).await;
+    sample(&app, &admin, &v1, &sample_time(10), 100.0).await;
+    sample(&app, &admin, &v1, &sample_time(5), 130.0).await;
+    sample(&app, &admin, &v2, &sample_time(1), 50.0).await;
 
     let (status, analytics) = common::request(
         &app,
