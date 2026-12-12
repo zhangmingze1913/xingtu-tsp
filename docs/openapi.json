@@ -819,6 +819,27 @@
           }
         }
       }
+    },
+    "/analytics/operations": {
+      "get": {
+        "summary": "Fleet operations analytics",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analytics"
+          }
+        }
+      }
     }
   }
 }

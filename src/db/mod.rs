@@ -52,6 +52,7 @@ use sqlx::{any::AnyPoolOptions, AnyPool};
 use crate::error::{AppError, AppResult};
 
 pub mod alerts;
+pub mod analytics;
 pub mod api_keys;
 mod auth_tokens;
 pub mod branding;

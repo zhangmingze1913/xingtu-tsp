@@ -282,7 +282,25 @@ OTA 任务/批次/回执
 失败重试/超时
 ```
 
-### Step 5：数据应用（P2）
+### Step 5：数据应用（P2）——部分实现
+
+已实现：
+
+```text
+GET /api/analytics/operations?days=7
+车辆/上报车辆/telemetry points/里程/告警/行程
+告警分类 / 安全行为 / TOP 车辆
+```
+
+未完成：
+
+```text
+湖仓/实时入湖/实时计算
+维修知识图谱/运营应用
+PB 级查询
+```
+
+文档：`docs/ANALYTICS.md`
 
 ```text
 实时监测/用车检测/安全行为/运营分析

@@ -11,8 +11,8 @@ use tower_http::{
 };
 
 use super::{
-    alerts, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960, geofences,
-    health, integrations, media, openapi, orgs, ota, resellers, security, telemetry,
+    alerts, analytics, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960,
+    geofences, health, integrations, media, openapi, orgs, ota, resellers, security, telemetry,
     terminal_downlink, terminals, trips, vehicle_activation, vehicle_keys, vehicle_shadow,
     vehicles, webhooks, ws,
 };
@@ -52,6 +52,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me))
         .route("/dashboard", get(dashboard::overview))
+        .route("/analytics/operations", get(analytics::operations))
         .route("/vehicles", get(vehicles::list).post(vehicles::create))
         .route("/vehicles/export", get(vehicles::export))
         .route("/vehicles/map", get(vehicles::map))
