@@ -174,6 +174,37 @@ impl Db {
             .collect())
     }
 
+    pub async fn list_assignable_users(
+        &self,
+        vehicle_id: &str,
+        org_name: &str,
+    ) -> AppResult<Vec<User>> {
+        let rows = self
+            .query(
+                "SELECT u.id, u.username, u.display_name, u.role, u.org_name, u.created_at
+                 FROM users u
+                 LEFT JOIN vehicle_owners o
+                   ON o.user_id = u.id AND o.vehicle_id = ?1
+                 WHERE u.org_name = ?2 AND o.user_id IS NULL
+                 ORDER BY u.username",
+            )
+            .bind(vehicle_id)
+            .bind(org_name)
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| User {
+                id: row.get(0),
+                username: row.get(1),
+                display_name: row.get(2),
+                role: row.get(3),
+                org_name: row.get(4),
+                created_at: row.get(5),
+            })
+            .collect())
+    }
+
     pub async fn update_user_access(
         &self,
         id: &str,

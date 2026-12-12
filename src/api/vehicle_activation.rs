@@ -279,7 +279,7 @@ pub async fn owner_candidates(
     let vehicle = access_vehicle(&state, &user, &id).await?;
     let users = state
         .db
-        .list_users_by_org(&vehicle.vehicle.org_name)
+        .list_assignable_users(&id, &vehicle.vehicle.org_name)
         .await?;
     let items: Vec<Value> = users
         .into_iter()

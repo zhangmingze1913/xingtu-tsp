@@ -97,6 +97,22 @@ async fn owner_binding_management_and_last_owner_guard() {
     assert_eq!(status, StatusCode::CREATED, "{owners}");
     assert_eq!(owners["items"].as_array().unwrap().len(), 2);
 
+    let (_, candidates) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/vehicles/{id}/owner-candidates"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let names: Vec<&str> = candidates["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["username"].as_str().unwrap())
+        .collect();
+    assert!(!names.contains(&"driver1"));
+
     let (status, _) = common::request(
         &app,
         Method::DELETE,
