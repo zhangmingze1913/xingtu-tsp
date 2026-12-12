@@ -87,10 +87,12 @@ test('vehicle create and detail', async ({ page }) => {
   await expect(page.locator('#modalRoot')).toContainText('"ac": true');
   await page.click('[data-action="add-key"]');
   await page.fill('#keyForm [name="subject_name"]', 'E2E Driver Key');
+  await page.check('#keyForm input[name="permissions"][value="flash"]');
   await page.click('[data-action="save-key"]');
   await expect(page.locator('#modalRoot input[readonly]')).toHaveValue(/VK-/);
   await page.click('[data-action="key-done"]');
   await expect(page.locator('#modalRoot')).toContainText('E2E Driver Key');
+  await expect(page.locator('#modalRoot')).toContainText('flash');
   await page.click('[data-action="bind-owner"]');
   await expect(page.locator('#ownerForm select[name="user_id"]')).toBeVisible();
   await page.click('button.modal-close');

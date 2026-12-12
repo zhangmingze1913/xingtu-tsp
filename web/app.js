@@ -1347,6 +1347,7 @@ function openKeyModal(vehicleId) {
       <div class="form-field full"><label>主体类型</label><select name="subject_type"><option value="driver">驾驶员 driver</option><option value="owner">车主 owner</option><option value="guest">访客 guest</option></select></div>
       <div class="form-field full"><label>主体名称 <em>*</em></label><input name="subject_name" maxlength="128" required></div>
       <div class="form-field full"><label>有效期（小时）</label><input name="ttl_hours" type="number" min="1" max="8760" value="24"></div>
+      <div class="form-field full"><label>权限（不选则按类型默认）</label><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${COMMANDS.map((cmd) => `<label style="font-size:10px"><input type="checkbox" name="permissions" value="${cmd.key}"> ${escapeHtml(cmd.label)}</label>`).join('')}</div></div>
     </form>`,
     footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-key" data-id="${escapeAttr(vehicleId)}">${icon('check')}创建</button>`
   });
@@ -1358,6 +1359,8 @@ async function saveKey(vehicleId) {
   try {
     const payload = Object.fromEntries(new FormData(form).entries());
     payload.ttl_hours = Number(payload.ttl_hours) || 24;
+    const permissions = Array.from(form.querySelectorAll('input[name="permissions"]:checked')).map((item) => item.value);
+    if (permissions.length) payload.permissions = permissions;
     const result = await api(`/vehicles/${encodeURIComponent(vehicleId)}/keys`, {
       method: 'POST',
       body: payload
