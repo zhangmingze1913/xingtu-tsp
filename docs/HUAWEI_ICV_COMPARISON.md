@@ -230,7 +230,27 @@ POST /api/vehicles/{id}/key-commands (X-Vehicle-Key)
 审计落库
 ```
 
-### Step 3：MQTT/HJ1239 接入适配（P0/P1）
+### Step 3：MQTT/HJ1239 接入适配（P0/P1）——部分实现
+
+已实现：
+
+```text
+MQTT JSON 遥测桥
+TSP_MQTT_URL/TOPIC/CLIENT_ID/用户名密码
+VIN -> vehicle -> ingest_location
+tsp/{vin}/ack
+payload/URL 单测
+```
+
+未完成：
+
+```text
+本地无 broker，未做真实 MQTT 端到端
+HJ1239 二进制帧（外部规范）
+mqtts/TLS/主题 ACL
+```
+
+文档：`docs/MQTT_BRIDGE.md`
 
 目标：
 
