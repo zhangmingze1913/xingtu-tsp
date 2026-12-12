@@ -6,7 +6,7 @@ module.exports = {
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list']],
+  reporter: [['list'], ['github']],
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:18082',
     headless: true,
