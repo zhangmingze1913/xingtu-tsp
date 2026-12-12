@@ -309,13 +309,16 @@ PB 级查询
 
 ### Step 6：规模/高可用（外部）——部分实现
 
-已修正：
+已修正并复测：
 
 ```text
 PG/MySQL 默认连接池 10 -> 50
 acquire timeout 15s -> 30s
 SQLite 保持 10
 env 覆盖保留
+
+PostgreSQL 50/50, 200/200
+MySQL 50/50, 200/200
 ```
 
 仍外部：

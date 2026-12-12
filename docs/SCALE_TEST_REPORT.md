@@ -191,3 +191,29 @@ TSP_DB_MAX_CONNECTIONS / TSP_DB_ACQUIRE_TIMEOUT_SECS 仍可覆盖
 
 
 这不是 20k/50k/1M；仍是本地 SQLite/PG/MySQL 小规模全链路验证。
+
+
+## 默认连接池 50 复测（2026-12-13）
+
+环境：
+
+```text
+PostgreSQL 16-alpine / MySQL 8.0
+WSL2 容器，Windows 通过 WSL IP 访问
+不设置 TSP_DB_MAX_CONNECTIONS / ACQUIRE_TIMEOUT
+TSP_DEMO_MODE=false
+```
+
+结果：
+
+| 数据库 | 50 终端 | 200 终端 |
+| --- | --- | --- |
+| PostgreSQL 16 | 50/50 | 200/200 |
+| MySQL 8.0 | 50/50 | 200/200 |
+
+结论：
+
+```text
+PG/MySQL 默认 max=50、acquire=30s 足以支撑 200 终端 provisioning
+仍不是 20k/50k/1M 证明
+```
