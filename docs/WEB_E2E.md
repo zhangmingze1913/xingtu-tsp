@@ -1,0 +1,62 @@
+# 浏览器 E2E 冒烟
+
+> 日期：2026-12-13
+> 工具：Playwright 1.49.0 + Chromium 131 headless
+> 环境：隔离 SQLite，18082/19092，admin/admin123
+
+## 覆盖
+
+```text
+登录
+运营总览
+车辆管理 -> 新增车辆 -> 车辆档案
+平台管理 -> 用户管理 -> 新建 -> 重置密码 -> 删除
+WebSocket 握手
+```
+
+结果：
+
+```text
+E2E OK
+无 pageerror
+无 console error
+```
+
+## 启动
+
+```powershell
+$env:TSP_BIND='127.0.0.1:18082'
+$env:TSP_JT808_ADDR='127.0.0.1:19092'
+$env:TSP_JT808_ALLOW_PLAINTEXT='true'
+$env:TSP_DATABASE="$PWD/data/e2e.db"
+$env:TSP_DEMO_MODE='false'
+$env:TSP_ENV='development'
+$env:TSP_ADMIN_PASSWORD='admin123'
+.\target\debug\xingtu-tsp.exe
+```
+
+Playwright 脚本使用临时目录安装，不进入仓库：
+
+```text
+npm install playwright@1.49.0
+node iam-e2e.cjs
+node ops-e2e.cjs
+```
+
+## 已发现并修复
+
+```text
+1. 登录路径绕过 enterApp，管理员看不到 IAM
+   -> applyUser 统一控制显隐
+2. WebSocket bearer 子协议未回选
+   -> 升级响应增加 Sec-WebSocket-Protocol
+```
+
+## 限制
+
+```text
+E2E 脚本未纳入 CI
+未覆盖告警/远控/地图/媒体
+未做移动端
+未做视觉回归
+```
