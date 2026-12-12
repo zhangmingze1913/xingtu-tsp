@@ -1197,7 +1197,8 @@ async function openVehicleModal(id) {
       </div>`).join('');
     const otaRows = (ota.items || []).map((job) => {
       const status = { pending: '等待', downloading: '下载中', installed: '已安装', failed: '失败' }[job.status] || job.status;
-      return `<div class="mini-alert"><span class="dot" style="background:${job.status === 'installed' ? '#52e0a3' : job.status === 'failed' ? '#f26d6d' : '#f6b34b'}"></span><div><strong>${escapeHtml(job.firmware_version)} · ${status}</strong><span>${fmtDate(job.created_at)} · ${escapeHtml(job.error || job.sha256.slice(0, 12))}</span></div></div>`;
+      const canReport = job.status === 'pending' || job.status === 'downloading';
+      return `<div class="mini-alert"><span class="dot" style="background:${job.status === 'installed' ? '#52e0a3' : job.status === 'failed' ? '#f26d6d' : '#f6b34b'}"></span><div style="flex:1"><strong>${escapeHtml(job.firmware_version)} · ${status}</strong><span>${fmtDate(job.created_at)} · ${escapeHtml(job.error || job.sha256.slice(0, 12))}</span></div>${canWrite() && canReport ? `<button class="btn btn-sm" data-action="ota-report" data-vehicle-id="${escapeAttr(vehicle.id)}" data-job-id="${escapeAttr(job.id)}" data-status="${escapeAttr(job.status)}">回执</button>` : ''}</div>`;
     }).join('');
     openModal({
       title: '车辆档案',
@@ -1334,6 +1335,41 @@ function openOtaModal(vehicleId) {
     </form>`,
     footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-ota" data-id="${escapeAttr(vehicleId)}">${icon('check')}创建任务</button>`
   });
+}
+
+
+function openOtaReportModal(vehicleId, jobId, currentStatus) {
+  const next = currentStatus === 'pending'
+    ? '<option value="downloading">下载中</option><option value="installed">已安装</option><option value="failed">失败</option>'
+    : '<option value="installed">已安装</option><option value="failed">失败</option>';
+  openModal({
+    title: 'OTA 回执',
+    subtitle: '模拟终端上报下载/安装结果',
+    body: `<form id="otaReportForm" class="form-grid">
+      <div class="form-field full"><label>状态 <em>*</em></label><select name="status" required>${next}</select></div>
+      <div class="form-field full"><label>错误信息</label><textarea name="error" placeholder="仅 failed 时必填"></textarea></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-ota-report" data-vehicle-id="${escapeAttr(vehicleId)}" data-job-id="${escapeAttr(jobId)}">${icon('check')}提交回执</button>`
+  });
+}
+
+async function saveOtaReport(vehicleId, jobId) {
+  const form = $('#otaReportForm');
+  if (!form?.reportValidity()) return;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const body = { status: data.status };
+  if (data.error) body.error = data.error;
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/ota/${encodeURIComponent(jobId)}/report`, {
+      method: 'POST',
+      body
+    });
+    closeModal();
+    toast('回执已提交');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('回执失败', error.message, 'error');
+  }
 }
 
 async function saveOtaJob(vehicleId) {
@@ -2576,6 +2612,8 @@ async function handleAction(element, event) {
     case 'transfer-owner': openTransferOwnerModal(element.dataset.vehicleId, element.dataset.userId); break;
     case 'add-ota': openOtaModal(id); break;
     case 'save-ota': saveOtaJob(id); break;
+    case 'ota-report': openOtaReportModal(element.dataset.vehicleId, element.dataset.jobId, element.dataset.status); break;
+    case 'save-ota-report': saveOtaReport(element.dataset.vehicleId, element.dataset.jobId); break;
     case 'save-transfer': saveOwnerTransfer(element.dataset.vehicleId, element.dataset.userId); break;
     case 'save-user': saveIamUser(); break;
     case 'save-reset': saveIamPassword(id); break;

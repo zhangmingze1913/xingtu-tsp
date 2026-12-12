@@ -129,6 +129,7 @@ downloading -> installed
 设备影子 desired/reported/version
 OTA 任务版本/状态/错误/时间
 车辆详情“创建 OTA”入口（版本/URL/SHA-256）
+OTA 回执入口（downloading/installed/failed）
 ```
 
 ## 限制
