@@ -196,6 +196,81 @@ pub async fn owners(
     Ok(Json(json!({"items": owners})))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct BindOwnerRequest {
+    pub user_id: String,
+    pub role: Option<String>,
+}
+
+pub async fn bind_owner(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+    Json(payload): Json<BindOwnerRequest>,
+) -> Result<(StatusCode, Json<Value>), AppError> {
+    user.require_write()?;
+    let vehicle = access_vehicle(&state, &user, &id).await?;
+    let role = payload.role.as_deref().unwrap_or("driver");
+    if !matches!(role, "owner" | "driver") {
+        return Err(AppError::bad_request("role must be owner/driver"));
+    }
+    let target = state
+        .db
+        .find_user_by_id(payload.user_id.trim())
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+    if !user.is_admin() && target.org_name != vehicle.vehicle.org_name {
+        return Err(AppError::forbidden("不能绑定其他组织的用户"));
+    }
+    state
+        .db
+        .bind_vehicle_owner(&id, &target.id, &target.username, role)
+        .await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "vehicle.owner.bind",
+            &id,
+            &format!("user={};role={role}", target.username),
+        )
+        .await?;
+    let owners = state.db.list_vehicle_owners(&id).await?;
+    Ok((StatusCode::CREATED, Json(json!({"items": owners}))))
+}
+
+pub async fn unbind_owner(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((id, user_id)): Path<(String, String)>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    access_vehicle(&state, &user, &id).await?;
+    let owners = state.db.list_vehicle_owners(&id).await?;
+    let target = owners
+        .iter()
+        .find(|owner| owner.user_id == user_id)
+        .ok_or_else(|| AppError::not_found("车主/驾驶员不存在"))?;
+    if target.role == "owner" && owners.iter().filter(|owner| owner.role == "owner").count() <= 1 {
+        return Err(AppError::conflict("不能移除最后一位车主"));
+    }
+    if !state.db.unbind_vehicle_owner(&id, &user_id).await? {
+        return Err(AppError::not_found("车主/驾驶员不存在"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "vehicle.owner.unbind",
+            &id,
+            &format!("user_id={user_id}"),
+        )
+        .await?;
+    Ok(Json(json!({"user_id": user_id, "unbound": true})))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

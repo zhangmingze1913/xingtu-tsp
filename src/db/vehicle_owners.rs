@@ -44,6 +44,16 @@ impl Db {
         Ok(())
     }
 
+    pub async fn unbind_vehicle_owner(&self, vehicle_id: &str, user_id: &str) -> AppResult<bool> {
+        let result = self
+            .query("DELETE FROM vehicle_owners WHERE vehicle_id = ?1 AND user_id = ?2")
+            .bind(vehicle_id)
+            .bind(user_id)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn list_vehicle_owners(&self, vehicle_id: &str) -> AppResult<Vec<VehicleOwner>> {
         let rows = self
             .query(

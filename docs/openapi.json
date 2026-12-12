@@ -953,6 +953,61 @@
             "description": "Owners"
           }
         }
+      },
+      "post": {
+        "summary": "Bind owner/driver (write)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Bound"
+          },
+          "403": {
+            "description": "Cross-org user"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/owners/{user_id}": {
+      "delete": {
+        "summary": "Unbind owner/driver (write)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unbound"
+          },
+          "409": {
+            "description": "Last owner guard"
+          }
+        }
       }
     }
   }

@@ -11,6 +11,8 @@ POST /api/vehicles/{id}/activation   # 生成一次性激活码（write）
 GET  /api/vehicles/{id}/activation   # 查询激活状态（read）
 POST /api/vehicles/{id}/activate     # 使用激活码激活（write）
 GET  /api/vehicles/{id}/owners       # 车主列表（read）
+POST /api/vehicles/{id}/owners       # 绑定 owner/driver（write）
+DELETE /api/vehicles/{id}/owners/{user_id} # 解绑（write）
 ```
 
 激活码：
