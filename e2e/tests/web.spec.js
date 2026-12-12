@@ -171,3 +171,14 @@ test('live map and media page', async ({ page, request }) => {
   await page.waitForTimeout(800);
   expect(errors).toEqual([]);
 });
+
+test('mobile sidebar opens IAM', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await uiLogin(page);
+  await expect(page.locator('#menuBtn')).toBeVisible();
+  await page.click('#menuBtn');
+  await expect(page.locator('#sidebar')).toHaveClass(/open/);
+  await page.click('[data-view="iam"]');
+  await expect(page.locator('[data-action="add-user"]')).toBeVisible();
+  await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
+});
