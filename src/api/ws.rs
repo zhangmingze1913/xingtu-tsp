@@ -5,8 +5,8 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         Query, State,
     },
-    http::{header, HeaderMap},
-    response::Response,
+    http::{header, HeaderMap, HeaderValue},
+    response::{IntoResponse, Response},
 };
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
@@ -58,12 +58,20 @@ pub(crate) async fn ws_handler(
         "server_time": now_iso()
     });
 
-    Ok(ws.on_upgrade(move |socket| async move {
-        use std::sync::atomic::Ordering;
-        metrics.ws_connections.fetch_add(1, Ordering::Relaxed);
-        let _ = handle_socket(socket, &mut receiver, initial).await;
-        metrics.ws_connections.fetch_sub(1, Ordering::Relaxed);
-    }))
+    let protocol = format!("bearer.{token}");
+    let mut response = ws
+        .on_upgrade(move |socket| async move {
+            use std::sync::atomic::Ordering;
+            metrics.ws_connections.fetch_add(1, Ordering::Relaxed);
+            let _ = handle_socket(socket, &mut receiver, initial).await;
+            metrics.ws_connections.fetch_sub(1, Ordering::Relaxed);
+        })
+        .into_response();
+    response.headers_mut().insert(
+        header::SEC_WEBSOCKET_PROTOCOL,
+        HeaderValue::from_str(&protocol).map_err(|_| AppError::internal("invalid ws protocol"))?,
+    );
+    Ok(response)
 }
 
 async fn handle_socket(

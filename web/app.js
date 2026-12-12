@@ -275,7 +275,6 @@ async function enterApp() {
   state.user = me;
   localStorage.setItem('tsp_user', JSON.stringify(me));
   applyUser();
-  $('#navIam')?.classList.toggle('hidden', me.role !== 'admin');
   showApp();
   connectWs();
   refreshClusterStatus();
@@ -309,6 +308,7 @@ function applyUser() {
   ['#topName', '#sideName', '#menuName'].forEach((selector) => { const el = $(selector); if (el) el.textContent = state.user.display_name; });
   ['#topRole', '#sideRole'].forEach((selector) => { const el = $(selector); if (el) el.textContent = roleLabel(state.user.role); });
   const username = $('#menuUsername'); if (username) username.textContent = state.user.username;
+  $('#navIam')?.classList.toggle('hidden', state.user.role !== 'admin');
 }
 
 async function login(event) {

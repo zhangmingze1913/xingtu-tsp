@@ -68,6 +68,17 @@ admin_can_manage_iam_users
 admin_cannot_delete_self
 ```
 
+浏览器 E2E（Playwright Chromium，2026-12-13）：
+
+```text
+登录 admin
+侧栏 用户管理
+新建 e2eops
+重置密码
+删除 e2eops
+无 console/page error
+```
+
 覆盖：
 
 ```text
