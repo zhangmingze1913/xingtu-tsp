@@ -51,7 +51,7 @@ fn key_file_is_private(path: &std::path::Path) -> bool {
                     path = %path.display(),
                     "export key file is group/world accessible; use chmod 600 or a 0400 Secret"
                 );
-                return false;
+                false
             }
             Ok(_) => true,
             Err(_) => false,
