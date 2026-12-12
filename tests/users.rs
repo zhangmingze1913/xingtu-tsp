@@ -111,3 +111,67 @@ async fn admin_cannot_delete_self() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn admin_reset_password_revokes_old_session() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let (status, created) = common::request(
+        &app,
+        Method::POST,
+        "/api/users",
+        Some(&admin),
+        Some(json!({
+            "username": "resetme",
+            "password": "oldpass123",
+            "display_name": "Reset",
+            "role": "viewer",
+            "org_name": "Org-A"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let id = created["id"].as_str().expect("id").to_string();
+    let (status, login) = common::request(
+        &app,
+        Method::POST,
+        "/api/auth/login",
+        None,
+        Some(json!({"username": "resetme", "password": "oldpass123"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{login}");
+    let old = login["token"].as_str().expect("token").to_string();
+
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let (status, reset) = common::request(
+        &app,
+        Method::PUT,
+        &format!("/api/users/{id}/password"),
+        Some(&admin),
+        Some(json!({"password": "newpass123"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{reset}");
+
+    let (status, _) = common::request(&app, Method::GET, "/api/users", Some(&old), None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/auth/login",
+        None,
+        Some(json!({"username": "resetme", "password": "oldpass123"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/auth/login",
+        None,
+        Some(json!({"username": "resetme", "password": "newpass123"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+}

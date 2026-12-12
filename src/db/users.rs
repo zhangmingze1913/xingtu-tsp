@@ -142,6 +142,16 @@ impl Db {
             .collect())
     }
 
+    pub async fn update_user_password(&self, id: &str, password_hash: &str) -> AppResult<bool> {
+        let result = self
+            .query("UPDATE users SET password_hash = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(password_hash)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn update_user_access(
         &self,
         id: &str,

@@ -56,6 +56,10 @@ pub fn build_router(state: AppState) -> Router {
             "/users/{id}",
             axum::routing::patch(users::update).delete(users::delete),
         )
+        .route(
+            "/users/{id}/password",
+            axum::routing::put(users::reset_password),
+        )
         .route("/dashboard", get(dashboard::overview))
         .route("/analytics/operations", get(analytics::operations))
         .route("/vehicles", get(vehicles::list).post(vehicles::create))

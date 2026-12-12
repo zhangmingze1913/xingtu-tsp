@@ -10,6 +10,7 @@
 GET    /api/users              admin
 POST   /api/users              admin
 PATCH  /api/users/{id}         admin
+PUT    /api/users/{id}/password admin 重置密码
 DELETE /api/users/{id}         admin
 ```
 
@@ -70,6 +71,7 @@ admin_cannot_delete_self
 删除后登录 401
 自删 400
 角色更新后旧 JWT -> 401
+重置密码后旧 JWT/旧密码 401，新密码 200
 ```
 
 ## 限制
@@ -77,7 +79,7 @@ admin_cannot_delete_self
 ```text
 更新/删除用户会即时吊销该用户已签发 JWT + refresh token（单节点内存表）
 集群模式下吊销未通过 Redis 传播到其他节点
-未实现密码重置/强制改密
+管理员重置密码已实现；未实现用户自助改密/强制改密
 未实现 IAM 策略/角色继承
 未实现 Web 控制台 IAM 页面
 未实现管理员组织切换

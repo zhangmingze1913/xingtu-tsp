@@ -908,6 +908,32 @@
           }
         }
       }
+    },
+    "/users/{id}/password": {
+      "put": {
+        "summary": "Reset IAM user password (admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reset; old tokens revoked"
+          },
+          "400": {
+            "description": "Weak password"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
     }
   }
 }

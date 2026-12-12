@@ -26,6 +26,11 @@ pub struct CreateUserRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ResetPasswordRequest {
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct UpdateUserRequest {
     pub display_name: String,
     pub role: String,
@@ -195,4 +200,41 @@ pub async fn delete(
         tracing::warn!(%error, "failed to revoke refresh tokens for deleted user");
     }
     Ok(Json(json!({"id": id, "deleted": true})))
+}
+
+pub async fn reset_password(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+    Json(payload): Json<ResetPasswordRequest>,
+) -> Result<Json<Value>, AppError> {
+    user.require_admin()?;
+    if payload.password.len() < 8 || payload.password.len() > 128 {
+        return Err(AppError::bad_request("password must be 8..=128 characters"));
+    }
+    if state.db.find_user_by_id(&id).await?.is_none() {
+        return Err(AppError::not_found("user not found"));
+    }
+    if !state
+        .db
+        .update_user_password(&id, &hash_password(&payload.password)?)
+        .await?
+    {
+        return Err(AppError::not_found("user not found"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "iam.user.password_reset",
+            &id,
+            "",
+        )
+        .await?;
+    state.revoke_user_tokens(&id);
+    if let Err(error) = state.db.revoke_refresh_for_user(&id).await {
+        tracing::warn!(%error, "failed to revoke refresh tokens after password reset");
+    }
+    Ok(Json(json!({"id": id, "password_reset": true})))
 }
