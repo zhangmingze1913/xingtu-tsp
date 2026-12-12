@@ -1226,7 +1226,9 @@ async function openVehicleModal(id) {
           <div><span class="text-muted" style="font-size:9px">desired</span><pre class="mono" style="white-space:pre-wrap;font-size:10px;margin:4px 0">${escapeHtml(JSON.stringify(shadow.desired || {}, null, 2))}</pre></div>
           <div><span class="text-muted" style="font-size:9px">reported</span><pre class="mono" style="white-space:pre-wrap;font-size:10px;margin:4px 0">${escapeHtml(JSON.stringify(shadow.reported || {}, null, 2))}</pre></div>
         </div>
-        <div class="detail-section-title">OTA 任务</div>
+        <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">OTA 任务
+          ${canWrite() ? `<button class="btn btn-sm" data-action="add-ota" data-id="${escapeAttr(vehicle.id)}">${icon('plus')}创建</button>` : ''}
+        </div>
         <div class="owner-list">${otaRows || '<div class="text-muted" style="font-size:9px">暂无 OTA 任务</div>'}</div>
         <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">车主与驾驶员
           ${canWrite() ? `<button class="btn btn-sm" data-action="bind-owner" data-id="${escapeAttr(vehicle.id)}">${icon('plus')}绑定</button>` : ''}
@@ -1317,6 +1319,36 @@ async function saveOwnerTransfer(vehicleId, fromUserId) {
     await openVehicleModal(vehicleId);
   } catch (error) {
     toast('转让失败', error.message, 'error');
+  }
+}
+
+
+function openOtaModal(vehicleId) {
+  openModal({
+    title: '创建 OTA 任务',
+    subtitle: '终端负责下载与安装；平台记录任务与回执',
+    body: `<form id="otaForm" class="form-grid">
+      <div class="form-field full"><label>固件版本 <em>*</em></label><input name="version" maxlength="64" required placeholder="1.2.3"></div>
+      <div class="form-field full"><label>下载 URL <em>*</em></label><input name="url" maxlength="512" required placeholder="https://.../fw.bin"></div>
+      <div class="form-field full"><label>SHA-256 <em>*</em></label><input name="sha256" minlength="64" maxlength="64" required placeholder="64 位十六进制"></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-ota" data-id="${escapeAttr(vehicleId)}">${icon('check')}创建任务</button>`
+  });
+}
+
+async function saveOtaJob(vehicleId) {
+  const form = $('#otaForm');
+  if (!form?.reportValidity()) return;
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/ota`, {
+      method: 'POST',
+      body: Object.fromEntries(new FormData(form).entries())
+    });
+    closeModal();
+    toast('OTA 任务已创建');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('创建 OTA 失败', error.message, 'error');
   }
 }
 
@@ -2542,6 +2574,8 @@ async function handleAction(element, event) {
     case 'save-owner': saveVehicleOwner(id); break;
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;
     case 'transfer-owner': openTransferOwnerModal(element.dataset.vehicleId, element.dataset.userId); break;
+    case 'add-ota': openOtaModal(id); break;
+    case 'save-ota': saveOtaJob(id); break;
     case 'save-transfer': saveOwnerTransfer(element.dataset.vehicleId, element.dataset.userId); break;
     case 'save-user': saveIamUser(); break;
     case 'save-reset': saveIamPassword(id); break;

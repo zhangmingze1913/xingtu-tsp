@@ -71,6 +71,12 @@ test('vehicle create and detail', async ({ page }) => {
   await expect(page.locator('#modalRoot')).toContainText('设备影子');
   await expect(page.locator('#modalRoot')).toContainText('OTA 任务');
   await expect(page.locator('#modalRoot')).toContainText('车主与驾驶员');
+  await page.click('[data-action="add-ota"]');
+  await page.fill('#otaForm [name="version"]', '1.0.0');
+  await page.fill('#otaForm [name="url"]', 'https://example.com/fw.bin');
+  await page.fill('#otaForm [name="sha256"]', 'a'.repeat(64));
+  await page.click('[data-action="save-ota"]');
+  await expect(page.locator('#modalRoot')).toContainText('1.0.0');
   await page.click('[data-action="bind-owner"]');
   await expect(page.locator('#ownerForm select[name="user_id"]')).toBeVisible();
   await page.click('button.modal-close');
