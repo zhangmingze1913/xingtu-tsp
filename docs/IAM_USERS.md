@@ -1,0 +1,82 @@
+# IAM 用户管理（Step 7）
+
+> 版本：0.1.0（2026-12-12）
+> 对照：华为云控制台 IAM/租户用户管理
+> 范围：用户列表/创建/角色组织更新/删除；不含 Web 管理页与 IAM 策略继承。
+
+## API
+
+```http
+GET    /api/users              admin
+POST   /api/users              admin
+PATCH  /api/users/{id}         admin
+DELETE /api/users/{id}         admin
+```
+
+创建：
+
+```json
+{
+  "username": "ops",
+  "password": "ops12345",
+  "display_name": "Ops",
+  "role": "viewer",
+  "org_name": "Org-A"
+}
+```
+
+## 校验
+
+```text
+username 3..=64 ASCII 字母数字/._-
+password 8..=128
+display_name 1..=128
+org_name 1..=128
+role admin|operator|viewer
+重复 username -> 409
+```
+
+## 保护
+
+```text
+不能删除当前登录用户
+不能删除最后一个 admin
+不能把最后一个 admin 降级
+```
+
+## 审计
+
+```text
+iam.user.create
+iam.user.update
+iam.user.delete
+```
+
+## 测试
+
+```text
+admin_can_manage_iam_users
+admin_cannot_delete_self
+```
+
+覆盖：
+
+```text
+列表/创建
+重复 409
+新用户登录
+非 admin 403
+角色/组织更新
+删除后登录 401
+自删 400
+```
+
+## 限制
+
+```text
+删除用户不即时吊销已签发的 JWT（需等过期/加入 jti 黑名单）
+未实现密码重置/强制改密
+未实现 IAM 策略/角色继承
+未实现 Web 控制台 IAM 页面
+未实现管理员组织切换
+```

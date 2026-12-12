@@ -121,6 +121,65 @@ impl Db {
         Ok(user)
     }
 
+    pub async fn list_users(&self) -> AppResult<Vec<User>> {
+        let rows = self
+            .query(
+                "SELECT id, username, display_name, role, org_name, created_at
+                 FROM users ORDER BY created_at, username",
+            )
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| User {
+                id: row.get(0),
+                username: row.get(1),
+                display_name: row.get(2),
+                role: row.get(3),
+                org_name: row.get(4),
+                created_at: row.get(5),
+            })
+            .collect())
+    }
+
+    pub async fn update_user_access(
+        &self,
+        id: &str,
+        display_name: &str,
+        role: &str,
+        org_name: &str,
+    ) -> AppResult<bool> {
+        let result = self
+            .query(
+                "UPDATE users SET display_name = ?2, role = ?3, org_name = ?4
+                 WHERE id = ?1",
+            )
+            .bind(id)
+            .bind(display_name)
+            .bind(role)
+            .bind(org_name)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn delete_user(&self, id: &str) -> AppResult<bool> {
+        let result = self
+            .query("DELETE FROM users WHERE id = ?1")
+            .bind(id)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn admin_count(&self) -> AppResult<i64> {
+        let row = self
+            .query("SELECT COUNT(*) FROM users WHERE role = 'admin'")
+            .fetch_one(self.pool())
+            .await?;
+        Ok(row.get(0))
+    }
+
     pub async fn audit(
         &self,
         user_id: Option<&str>,

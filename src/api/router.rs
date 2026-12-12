@@ -13,7 +13,7 @@ use tower_http::{
 use super::{
     alerts, analytics, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960,
     geofences, health, integrations, media, openapi, orgs, ota, resellers, security, telemetry,
-    terminal_downlink, terminals, trips, vehicle_activation, vehicle_keys, vehicle_shadow,
+    terminal_downlink, terminals, trips, users, vehicle_activation, vehicle_keys, vehicle_shadow,
     vehicles, webhooks, ws,
 };
 use crate::{error::AppError, state::AppState};
@@ -51,6 +51,11 @@ pub fn build_router(state: AppState) -> Router {
         .route("/auth/refresh", post(auth::refresh))
         .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me))
+        .route("/users", get(users::list).post(users::create))
+        .route(
+            "/users/{id}",
+            axum::routing::patch(users::update).delete(users::delete),
+        )
         .route("/dashboard", get(dashboard::overview))
         .route("/analytics/operations", get(analytics::operations))
         .route("/vehicles", get(vehicles::list).post(vehicles::create))

@@ -840,6 +840,74 @@
           }
         }
       }
+    },
+    "/users": {
+      "get": {
+        "summary": "List IAM users (admin)",
+        "responses": {
+          "200": {
+            "description": "Users"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create IAM user (admin)",
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "409": {
+            "description": "Username exists"
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "patch": {
+        "summary": "Update IAM role/org/display (admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          },
+          "409": {
+            "description": "Last admin guard"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete IAM user (admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Cannot delete self"
+          }
+        }
+      }
     }
   }
 }

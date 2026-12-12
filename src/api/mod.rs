@@ -23,6 +23,7 @@ pub mod telemetry;
 pub mod terminal_downlink;
 pub mod terminals;
 pub mod trips;
+pub mod users;
 pub mod vehicle_activation;
 pub mod vehicle_keys;
 pub mod vehicle_shadow;

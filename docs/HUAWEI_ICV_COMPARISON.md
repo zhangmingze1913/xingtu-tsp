@@ -336,7 +336,28 @@ PG/Redis 分片
 多区域/SLA
 ```
 
-### Step 7：控制台/生态（P2）
+### Step 7：控制台/生态（P2）——部分实现
+
+已实现：
+
+```text
+GET/POST /api/users
+PATCH/DELETE /api/users/{id}
+角色 admin/operator/viewer
+组织归属
+防自删/最后管理员删除
+IAM 审计
+```
+
+未完成：
+
+```text
+Web 控制台 IAM 管理页面
+管理员组织切换
+华为云式 IAM 策略/角色继承
+```
+
+文档：`docs/IAM_USERS.md`
 
 ```text
 IAM/多租户/计费/监控
