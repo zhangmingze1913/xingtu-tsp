@@ -1,0 +1,192 @@
+//! Vehicle activation and owner binding.
+
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Json,
+};
+use chrono::{Duration, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+use crate::{auth::AuthUser, error::AppError, state::AppState};
+
+#[derive(Debug, Serialize)]
+pub struct ActivationInfo {
+    pub vehicle_id: String,
+    pub status: String,
+    pub expires_at: Option<String>,
+    pub activated_by: Option<String>,
+    pub activated_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ActivateRequest {
+    pub code: String,
+}
+
+fn code_hash(code: &str) -> String {
+    Sha256::digest(code.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn new_code() -> String {
+    let raw = uuid::Uuid::new_v4().simple().to_string();
+    format!("TSP-{}", raw[..12].to_ascii_uppercase())
+}
+
+async fn access_vehicle(
+    state: &AppState,
+    user: &AuthUser,
+    vehicle_id: &str,
+) -> Result<crate::models::VehicleDetail, AppError> {
+    let vehicle = state
+        .db
+        .get_vehicle(vehicle_id)
+        .await?
+        .ok_or_else(|| AppError::not_found("车辆不存在"))?;
+    if !user.can_access_org(&vehicle.vehicle.org_name) {
+        return Err(AppError::forbidden("无权访问该车辆"));
+    }
+    Ok(vehicle)
+}
+
+fn is_expired(value: Option<&str>) -> bool {
+    value
+        .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
+        .map(|value| value.with_timezone(&Utc) < Utc::now())
+        .unwrap_or(true)
+}
+
+fn info(record: crate::db::vehicle_activation::VehicleActivation) -> ActivationInfo {
+    ActivationInfo {
+        vehicle_id: record.vehicle_id,
+        status: record.status,
+        expires_at: record.code_expires_at,
+        activated_by: record.activated_by,
+        activated_at: record.activated_at,
+    }
+}
+
+pub async fn get(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<ActivationInfo>, AppError> {
+    access_vehicle(&state, &user, &id).await?;
+    let record = state
+        .db
+        .vehicle_activation(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("车辆尚未生成激活记录"))?;
+    Ok(Json(info(record)))
+}
+
+pub async fn issue(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<(StatusCode, Json<Value>), AppError> {
+    user.require_write()?;
+    let vehicle = access_vehicle(&state, &user, &id).await?;
+    if let Some(record) = state.db.vehicle_activation(&id).await? {
+        if record.status == "active" {
+            return Err(AppError::conflict("车辆已激活"));
+        }
+    }
+    let code = new_code();
+    let expires_at = (Utc::now() + Duration::hours(24)).to_rfc3339();
+    state
+        .db
+        .issue_vehicle_activation(
+            &id,
+            &vehicle.vehicle.org_name,
+            &code_hash(&code),
+            &expires_at,
+        )
+        .await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "vehicle.activation.issue",
+            &id,
+            "",
+        )
+        .await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "vehicle_id": id,
+            "status": "pending",
+            "code": code,
+            "expires_at": expires_at,
+            "warning": "activation code is shown once"
+        })),
+    ))
+}
+
+pub async fn activate(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+    Json(payload): Json<ActivateRequest>,
+) -> Result<Json<ActivationInfo>, AppError> {
+    user.require_write()?;
+    access_vehicle(&state, &user, &id).await?;
+    let record = state
+        .db
+        .vehicle_activation(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("车辆尚未生成激活记录"))?;
+    let submitted = code_hash(payload.code.trim());
+    if record.status == "active" {
+        if record.code_hash.as_deref() == Some(submitted.as_str()) {
+            return Ok(Json(info(record)));
+        }
+        return Err(AppError::conflict("车辆已激活"));
+    }
+    let expired = is_expired(record.code_expires_at.as_deref());
+    if expired {
+        return Err(AppError::bad_request("激活码已过期"));
+    }
+    if record.code_hash.as_deref() != Some(submitted.as_str()) {
+        return Err(AppError::bad_request("激活码无效"));
+    }
+    if !state.db.activate_vehicle(&id, &user.username).await? {
+        return Err(AppError::conflict("车辆状态已变化，请重试"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "vehicle.activation.complete",
+            &id,
+            "",
+        )
+        .await?;
+    let record = state
+        .db
+        .vehicle_activation(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("车辆激活记录不存在"))?;
+    Ok(Json(info(record)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn activation_expiry_is_strict() {
+        assert!(is_expired(None));
+        assert!(is_expired(Some("2000-01-01T00:00:00Z")));
+        assert!(!is_expired(Some("2999-01-01T00:00:00Z")));
+        assert!(is_expired(Some("not-a-time")));
+    }
+}

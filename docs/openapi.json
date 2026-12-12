@@ -466,6 +466,97 @@
           }
         }
       }
+    },
+    "/vehicles/{id}/activation": {
+      "get": {
+        "summary": "Read vehicle activation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activation info"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      },
+      "post": {
+        "summary": "Issue one-time activation code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Code issued once"
+          },
+          "409": {
+            "description": "Already active"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/activate": {
+      "post": {
+        "summary": "Activate vehicle with one-time code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Active (idempotent for same code)"
+          },
+          "400": {
+            "description": "Invalid or expired code"
+          },
+          "409": {
+            "description": "Already active with another code"
+          }
+        }
+      }
     }
   }
 }

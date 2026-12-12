@@ -242,6 +242,21 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0031_vehicle_activation",
+            "CREATE TABLE IF NOT EXISTS vehicle_activation (
+                 vehicle_id VARCHAR(64) PRIMARY KEY,
+                 org_name VARCHAR(128) NOT NULL,
+                 status VARCHAR(16) NOT NULL,
+                 code_hash VARCHAR(64) NULL,
+                 code_expires_at VARCHAR(40) NULL,
+                 activated_by VARCHAR(128) NULL,
+                 activated_at VARCHAR(40) NULL,
+                 created_at VARCHAR(40) NOT NULL,
+                 updated_at VARCHAR(40) NOT NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0030_resellers",
             "CREATE TABLE IF NOT EXISTS resellers (
                  parent_org VARCHAR(128) NOT NULL,

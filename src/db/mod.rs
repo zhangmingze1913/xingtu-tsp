@@ -72,6 +72,7 @@ mod terminals;
 mod timeseries_reconcile;
 pub mod trips;
 pub mod users;
+pub mod vehicle_activation;
 pub mod vehicles;
 pub mod webhooks;
 

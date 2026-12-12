@@ -21,6 +21,7 @@ pub mod telemetry;
 pub mod terminal_downlink;
 pub mod terminals;
 pub mod trips;
+pub mod vehicle_activation;
 pub mod vehicles;
 pub mod webhooks;
 pub mod ws;

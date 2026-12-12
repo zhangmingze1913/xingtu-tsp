@@ -120,3 +120,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [Python SDK](sdk/python/README.md)
 
 - [华为 IoV/VDAS 对照与实施规划](HUAWEI_ICV_COMPARISON.md)
+
+- [车辆激活与车主绑定](VEHICLE_ACTIVATION.md)
