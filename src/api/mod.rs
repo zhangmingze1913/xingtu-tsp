@@ -22,6 +22,7 @@ pub mod terminal_downlink;
 pub mod terminals;
 pub mod trips;
 pub mod vehicle_activation;
+pub mod vehicle_keys;
 pub mod vehicles;
 pub mod webhooks;
 pub mod ws;

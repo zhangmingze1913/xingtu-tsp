@@ -198,7 +198,19 @@ API：
 跨组织不可见
 ```
 
-### Step 2：数字钥匙/远程控制授权（P1）
+### Step 2：数字钥匙/远程控制授权（P1）——已实现
+
+实现：
+
+```text
+vehicle_keys 表 / SHA-256 一次性 key
+owner/driver/guest 默认权限
+有效期 / 撤销 / 车辆绑定
+POST /api/vehicles/{id}/key-commands (X-Vehicle-Key)
+远程指令前鉴权 + 审计
+```
+
+文档：`docs/VEHICLE_KEYS.md`
 
 目标：
 

@@ -1,0 +1,133 @@
+mod common;
+
+use axum::http::{Method, StatusCode};
+use serde_json::json;
+
+#[tokio::test]
+async fn digital_key_authorizes_only_granted_commands() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let (status, vehicle) = common::request(
+        &app,
+        Method::POST,
+        "/api/vehicles",
+        Some(&admin),
+        Some(json!({
+            "vin": "LSVAA2A41NX910001",
+            "plate_no": "沪A91001",
+            "model": "KEY-1",
+            "color": "white",
+            "energy_type": "EV",
+            "driver_name": "Owner",
+            "driver_phone": "13800138001",
+            "org_name": "Org-A"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{vehicle}");
+    let id = vehicle["id"].as_str().expect("vehicle id").to_string();
+
+    let (status, sample) = common::request(
+        &app,
+        Method::POST,
+        "/api/telemetry",
+        Some(&admin),
+        Some(json!({
+            "vehicle_id": id,
+            "lat": 31.2304,
+            "lon": 121.4737,
+            "speed": 30.0,
+            "heading": 90.0,
+            "ignition": true,
+            "soc": 60.0
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{sample}");
+
+    let (status, created) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/keys"),
+        Some(&admin),
+        Some(json!({
+            "subject_type": "driver",
+            "subject_name": "Alice",
+            "permissions": ["lock", "unlock"],
+            "ttl_hours": 2
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let key = created["key"].as_str().expect("key").to_string();
+    assert!(key.starts_with("VK-"));
+
+    let (status, listed) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/vehicles/{id}/keys"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    assert_eq!(listed["items"].as_array().expect("items").len(), 1);
+    assert!(listed["items"][0].get("key").is_none());
+    assert_eq!(listed["items"][0]["status"], "active");
+
+    let (status, command) = common::request_with_header(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/key-commands"),
+        "x-vehicle-key",
+        &key,
+        Some(json!({"command": "lock"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{command}");
+    assert_eq!(command["command"], "lock");
+
+    let (status, _) = common::request_with_header(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/key-commands"),
+        "x-vehicle-key",
+        &key,
+        Some(json!({"command": "start"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let key_id = created["id"].as_str().expect("key id");
+    let (status, _) = common::request(
+        &app,
+        Method::DELETE,
+        &format!("/api/vehicles/{id}/keys/{key_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _) = common::request_with_header(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/key-commands"),
+        "x-vehicle-key",
+        &key,
+        Some(json!({"command": "lock"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let (status, _) = common::request_with_header(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/key-commands"),
+        "x-vehicle-key",
+        "VK-INVALID",
+        Some(json!({"command": "lock"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}

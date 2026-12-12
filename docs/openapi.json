@@ -26,6 +26,11 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-API-Key"
+      },
+      "vehicleKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Vehicle-Key"
       }
     },
     "schemas": {
@@ -554,6 +559,128 @@
           },
           "409": {
             "description": "Already active with another code"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/keys": {
+      "get": {
+        "summary": "List digital keys",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Keys"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create digital key (write)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Key shown once"
+          },
+          "400": {
+            "description": "Invalid request"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/keys/{key_id}": {
+      "delete": {
+        "summary": "Revoke digital key (write)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/key-commands": {
+      "post": {
+        "summary": "Dispatch remote command with a digital key",
+        "security": [
+          {
+            "vehicleKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "command"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string"
+                  },
+                  "payload": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Command accepted"
+          },
+          "401": {
+            "description": "Invalid/expired/revoked key"
+          },
+          "403": {
+            "description": "Permission denied"
           }
         }
       }

@@ -73,6 +73,7 @@ mod timeseries_reconcile;
 pub mod trips;
 pub mod users;
 pub mod vehicle_activation;
+pub mod vehicle_keys;
 pub mod vehicles;
 pub mod webhooks;
 

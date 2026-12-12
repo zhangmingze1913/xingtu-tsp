@@ -13,7 +13,7 @@ use tower_http::{
 use super::{
     alerts, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960, geofences,
     health, integrations, media, openapi, orgs, resellers, security, telemetry, terminal_downlink,
-    terminals, trips, vehicle_activation, vehicles, webhooks, ws,
+    terminals, trips, vehicle_activation, vehicle_keys, vehicles, webhooks, ws,
 };
 use crate::{error::AppError, state::AppState};
 
@@ -55,6 +55,18 @@ pub fn build_router(state: AppState) -> Router {
         .route("/vehicles/export", get(vehicles::export))
         .route("/vehicles/map", get(vehicles::map))
         .route("/vehicles/nearby", get(vehicles::nearby))
+        .route(
+            "/vehicles/{id}/keys",
+            get(vehicle_keys::list).post(vehicle_keys::create),
+        )
+        .route(
+            "/vehicles/{id}/keys/{key_id}",
+            axum::routing::delete(vehicle_keys::revoke),
+        )
+        .route(
+            "/vehicles/{id}/key-commands",
+            post(vehicle_keys::key_command),
+        )
         .route(
             "/vehicles/{id}/activation",
             get(vehicle_activation::get).post(vehicle_activation::issue),

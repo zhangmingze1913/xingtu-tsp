@@ -122,3 +122,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [华为 IoV/VDAS 对照与实施规划](HUAWEI_ICV_COMPARISON.md)
 
 - [车辆激活与车主绑定](VEHICLE_ACTIVATION.md)
+
+- [数字钥匙与远控授权](VEHICLE_KEYS.md)
