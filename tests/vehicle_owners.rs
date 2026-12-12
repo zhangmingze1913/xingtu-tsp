@@ -144,4 +144,40 @@ async fn owner_binding_management_and_last_owner_guard() {
     )
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
+
+    let new_owner = state
+        .db
+        .create_user(
+            "newowner",
+            &hash_password("newowner123").expect("hash"),
+            "New Owner",
+            "operator",
+            "Org-A",
+        )
+        .await
+        .expect("new owner");
+    let (status, transferred) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/owners/{admin_id}/transfer"),
+        Some(&admin),
+        Some(json!({"to_user_id": new_owner.id})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{transferred}");
+    let owners = transferred["items"].as_array().unwrap();
+    assert!(owners
+        .iter()
+        .any(|owner| owner["username"] == "newowner" && owner["role"] == "owner"));
+    assert!(!owners.iter().any(|owner| owner["user_id"] == admin_id));
+
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/owners/{admin_id}/transfer"),
+        Some(&admin),
+        Some(json!({"to_user_id": new_owner.id})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

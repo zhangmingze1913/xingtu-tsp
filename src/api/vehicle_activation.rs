@@ -295,6 +295,56 @@ pub async fn owner_candidates(
     Ok(Json(json!({"items": items})))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct TransferOwnerRequest {
+    pub to_user_id: String,
+}
+
+pub async fn transfer_owner(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((id, user_id)): Path<(String, String)>,
+    Json(payload): Json<TransferOwnerRequest>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    let vehicle = access_vehicle(&state, &user, &id).await?;
+    let owners = state.db.list_vehicle_owners(&id).await?;
+    let source = owners
+        .iter()
+        .find(|owner| owner.user_id == user_id && owner.role == "owner")
+        .ok_or_else(|| AppError::not_found("原车主不存在"))?;
+    if payload.to_user_id.trim() == source.user_id {
+        return Err(AppError::bad_request("不能转让给原车主"));
+    }
+    let target = state
+        .db
+        .find_user_by_id(payload.to_user_id.trim())
+        .await?
+        .ok_or_else(|| AppError::not_found("目标用户不存在"))?;
+    if !user.is_admin() && target.org_name != vehicle.vehicle.org_name {
+        return Err(AppError::forbidden("不能转让给其他组织的用户"));
+    }
+    state
+        .db
+        .bind_vehicle_owner(&id, &target.id, &target.username, "owner")
+        .await?;
+    if !state.db.unbind_vehicle_owner(&id, &source.user_id).await? {
+        return Err(AppError::conflict("原车主状态已变化"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "vehicle.owner.transfer",
+            &id,
+            &format!("from={};to={}", source.username, target.username),
+        )
+        .await?;
+    let owners = state.db.list_vehicle_owners(&id).await?;
+    Ok(Json(json!({"items": owners})))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

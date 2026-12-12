@@ -14,6 +14,7 @@ GET  /api/vehicles/{id}/owners       # 车主列表（read）
 POST /api/vehicles/{id}/owners       # 绑定 owner/driver（write）
 DELETE /api/vehicles/{id}/owners/{user_id} # 解绑（write）
 GET  /api/vehicles/{id}/owner-candidates # 同组织未绑定用户（read）
+POST /api/vehicles/{id}/owners/{user_id}/transfer # 车主转让（write）
 ```
 
 激活码：
