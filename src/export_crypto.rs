@@ -247,6 +247,15 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
+    fn make_private(path: &std::path::Path) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).expect("chmod 600");
+    }
+
+    #[cfg(not(unix))]
+    fn make_private(_path: &std::path::Path) {}
+
     #[test]
     fn raw_roundtrip_and_tamper_detection() {
         let key = [7u8; 32];
@@ -313,6 +322,7 @@ mod tests {
         let ring_path = dir.join("keys.json");
         std::fs::write(&ring_path, format!("{{\"k1\":\"{k1}\",\"k2\":\"{k2}\"}}"))
             .expect("write ring");
+        make_private(&ring_path);
         std::env::set_var("TSP_EXPORT_ENCRYPTION_KEYS_FILE", &ring_path);
         std::env::set_var("TSP_EXPORT_ENCRYPTION_KEY_ID", "k2");
         let encrypted = encrypt_with_env(b"file-keyring").expect("encrypt");
@@ -327,6 +337,7 @@ mod tests {
             base64::engine::general_purpose::STANDARD.encode([3u8; 32]),
         )
         .expect("write key");
+        make_private(&single_path);
         std::env::set_var("TSP_EXPORT_ENCRYPTION_KEY_FILE", &single_path);
         let encrypted = encrypt_with_env(b"single-file").expect("encrypt single");
         assert_eq!(
