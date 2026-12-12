@@ -118,3 +118,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [OpenAPI 3.1 契约](openapi.json)
 
 - [Python SDK](sdk/python/README.md)
+
+- [华为 IoV/VDAS 对照与实施规划](HUAWEI_ICV_COMPARISON.md)
