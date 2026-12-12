@@ -68,6 +68,8 @@ test('vehicle create and detail', async ({ page }) => {
   await page.click(`tr[data-action="vehicle-detail"]:has-text("${plate}")`);
   await expect(page.locator('#modalRoot h3')).toContainText('车辆档案');
   await expect(page.locator('#modalRoot')).toContainText(vin);
+  await expect(page.locator('#modalRoot')).toContainText('设备影子');
+  await expect(page.locator('#modalRoot')).toContainText('OTA 任务');
   await expect(page.locator('#modalRoot')).toContainText('车主与驾驶员');
   await page.click('[data-action="bind-owner"]');
   await expect(page.locator('#ownerForm select[name="user_id"]')).toBeVisible();

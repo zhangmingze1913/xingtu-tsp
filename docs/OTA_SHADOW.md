@@ -121,6 +121,15 @@ downloading -> installed
 跨车辆 OTA 更新拒绝
 ```
 
+## Web 可见性
+
+车辆详情只读展示：
+
+```text
+设备影子 desired/reported/version
+OTA 任务版本/状态/错误/时间
+```
+
 ## 限制
 
 ```text

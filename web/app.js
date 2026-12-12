@@ -1175,10 +1175,12 @@ function pagination(page, scope) {
 
 async function openVehicleModal(id) {
   try {
-    const [vehicle, page, owners] = await Promise.all([
+    const [vehicle, page, owners, shadow, ota] = await Promise.all([
       api(`/vehicles/${encodeURIComponent(id)}`),
       api(`/vehicles/${encodeURIComponent(id)}/commands?page_size=5`),
-      api(`/vehicles/${encodeURIComponent(id)}/owners`)
+      api(`/vehicles/${encodeURIComponent(id)}/owners`),
+      api(`/vehicles/${encodeURIComponent(id)}/shadow`),
+      api(`/vehicles/${encodeURIComponent(id)}/ota`)
     ]);
     const meta = statusOf(vehicle);
     const stateInfo = vehicle.state || {};
@@ -1193,6 +1195,10 @@ async function openVehicleModal(id) {
         <div style="flex:1"><strong>${escapeHtml(owner.username)}</strong><span>${owner.role === 'owner' ? '车主' : '驾驶员'} · ${fmtDate(owner.bound_at)}</span></div>
         ${canWrite() ? `${owner.role === 'owner' ? `<button class="icon-btn" title="转让车主" data-action="transfer-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('refresh')}</button>` : ''}<button class="icon-btn" title="解绑" data-action="unbind-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('close')}</button>` : ''}
       </div>`).join('');
+    const otaRows = (ota.items || []).map((job) => {
+      const status = { pending: '等待', downloading: '下载中', installed: '已安装', failed: '失败' }[job.status] || job.status;
+      return `<div class="mini-alert"><span class="dot" style="background:${job.status === 'installed' ? '#52e0a3' : job.status === 'failed' ? '#f26d6d' : '#f6b34b'}"></span><div><strong>${escapeHtml(job.firmware_version)} · ${status}</strong><span>${fmtDate(job.created_at)} · ${escapeHtml(job.error || job.sha256.slice(0, 12))}</span></div></div>`;
+    }).join('');
     openModal({
       title: '车辆档案',
       subtitle: '车辆基础信息、终端绑定与最近指令',
@@ -1215,6 +1221,13 @@ async function openVehicleModal(id) {
           <div><span>最后位置</span><b class="mono">${stateInfo.lat ? `${Number(stateInfo.lat).toFixed(5)}, ${Number(stateInfo.lon).toFixed(5)}` : '—'}</b></div>
           <div><span>最后上报</span><b>${fmtDate(stateInfo.updated_at)}</b></div>
         </div>
+        <div class="detail-section-title">设备影子 · v${Number(shadow.version || 0)}</div>
+        <div class="shadow-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><span class="text-muted" style="font-size:9px">desired</span><pre class="mono" style="white-space:pre-wrap;font-size:10px;margin:4px 0">${escapeHtml(JSON.stringify(shadow.desired || {}, null, 2))}</pre></div>
+          <div><span class="text-muted" style="font-size:9px">reported</span><pre class="mono" style="white-space:pre-wrap;font-size:10px;margin:4px 0">${escapeHtml(JSON.stringify(shadow.reported || {}, null, 2))}</pre></div>
+        </div>
+        <div class="detail-section-title">OTA 任务</div>
+        <div class="owner-list">${otaRows || '<div class="text-muted" style="font-size:9px">暂无 OTA 任务</div>'}</div>
         <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">车主与驾驶员
           ${canWrite() ? `<button class="btn btn-sm" data-action="bind-owner" data-id="${escapeAttr(vehicle.id)}">${icon('plus')}绑定</button>` : ''}
         </div>
