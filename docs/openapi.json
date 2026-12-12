@@ -934,6 +934,26 @@
           }
         }
       }
+    },
+    "/vehicles/{id}/owners": {
+      "get": {
+        "summary": "List vehicle owners",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owners"
+          }
+        }
+      }
     }
   }
 }

@@ -165,6 +165,7 @@ POST /api/vehicles/{id}/activation
 GET  /api/vehicles/{id}/activation
 POST /api/vehicles/{id}/activate
 SHA-256 一次性激活码 / 24h 过期 / 同码幂等 / 跨组织 403
+激活用户自动写入 vehicle_owners；GET owners
 ```
 
 文档：`docs/VEHICLE_ACTIVATION.md`

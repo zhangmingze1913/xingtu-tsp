@@ -109,6 +109,18 @@ async fn vehicle_activation_is_one_time_and_org_scoped() {
     assert_eq!(active["status"], "active");
     assert_eq!(active["activated_by"], "admin");
 
+    let (status, owners) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/vehicles/{id}/owners"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{owners}");
+    assert_eq!(owners["items"][0]["username"], "admin");
+    assert_eq!(owners["items"][0]["role"], "owner");
+
     let (status, again) = common::request(
         &app,
         Method::POST,

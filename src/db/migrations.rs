@@ -242,6 +242,18 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0035_vehicle_owners",
+            "CREATE TABLE IF NOT EXISTS vehicle_owners (
+                 vehicle_id VARCHAR(64) NOT NULL,
+                 user_id VARCHAR(64) NOT NULL,
+                 username VARCHAR(128) NOT NULL,
+                 role VARCHAR(16) NOT NULL,
+                 bound_at VARCHAR(40) NOT NULL,
+                 PRIMARY KEY (vehicle_id, user_id)
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0033_device_shadows",
             "CREATE TABLE IF NOT EXISTS device_shadows (
                  vehicle_id VARCHAR(64) PRIMARY KEY,

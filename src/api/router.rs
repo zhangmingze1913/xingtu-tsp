@@ -97,6 +97,7 @@ pub fn build_router(state: AppState) -> Router {
             "/vehicles/{id}/activate",
             post(vehicle_activation::activate),
         )
+        .route("/vehicles/{id}/owners", get(vehicle_activation::owners))
         .route(
             "/vehicles/{id}",
             get(vehicles::get)

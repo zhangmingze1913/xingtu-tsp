@@ -76,6 +76,7 @@ pub mod trips;
 pub mod users;
 pub mod vehicle_activation;
 pub mod vehicle_keys;
+pub mod vehicle_owners;
 pub mod vehicle_shadow;
 pub mod vehicles;
 pub mod webhooks;

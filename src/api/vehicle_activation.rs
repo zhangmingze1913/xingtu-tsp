@@ -146,6 +146,10 @@ pub async fn activate(
     let submitted = code_hash(payload.code.trim());
     if record.status == "active" {
         if record.code_hash.as_deref() == Some(submitted.as_str()) {
+            state
+                .db
+                .bind_vehicle_owner(&id, &user.id, &user.username, "owner")
+                .await?;
             return Ok(Json(info(record)));
         }
         return Err(AppError::conflict("车辆已激活"));
@@ -162,6 +166,10 @@ pub async fn activate(
     }
     state
         .db
+        .bind_vehicle_owner(&id, &user.id, &user.username, "owner")
+        .await?;
+    state
+        .db
         .audit(
             Some(&user.id),
             Some(&user.username),
@@ -176,6 +184,16 @@ pub async fn activate(
         .await?
         .ok_or_else(|| AppError::not_found("车辆激活记录不存在"))?;
     Ok(Json(info(record)))
+}
+
+pub async fn owners(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    access_vehicle(&state, &user, &id).await?;
+    let owners = state.db.list_vehicle_owners(&id).await?;
+    Ok(Json(json!({"items": owners})))
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@
 POST /api/vehicles/{id}/activation   # 生成一次性激活码（write）
 GET  /api/vehicles/{id}/activation   # 查询激活状态（read）
 POST /api/vehicles/{id}/activate     # 使用激活码激活（write）
+GET  /api/vehicles/{id}/owners       # 车主列表（read）
 ```
 
 激活码：
@@ -27,6 +28,7 @@ SHA-256 存储
 (none) --issue--> pending --activate(correct code)--> active
 pending --activate(wrong/expired)--> pending
 active --activate(same code)--> active (幂等)
+activate -> vehicle_owners(owner=当前用户)
 active --issue--> 409
 ```
 
@@ -89,7 +91,8 @@ activation_state_moves_pending_to_active
 ## 限制
 
 ```text
-未实现车主实名/车主账号表
+车主绑定表已实现（激活用户自动成为 owner）
+未实现车主实名/多车主管理 API
 未实现数字钥匙/SE/TEE
 未实现短信/邮件激活码投递
 未实现激活码尝试次数限流/锁定
