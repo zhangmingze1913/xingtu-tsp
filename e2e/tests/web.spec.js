@@ -68,6 +68,7 @@ test('vehicle create and detail', async ({ page }) => {
   await page.click(`tr[data-action="vehicle-detail"]:has-text("${plate}")`);
   await expect(page.locator('#modalRoot h3')).toContainText('车辆档案');
   await expect(page.locator('#modalRoot')).toContainText(vin);
+  await expect(page.locator('#modalRoot')).toContainText('车主与驾驶员');
   await page.click('button.modal-close');
   await expect(page.locator('#modalRoot')).not.toHaveClass(/open/);
 });

@@ -1175,9 +1175,10 @@ function pagination(page, scope) {
 
 async function openVehicleModal(id) {
   try {
-    const [vehicle, page] = await Promise.all([
+    const [vehicle, page, owners] = await Promise.all([
       api(`/vehicles/${encodeURIComponent(id)}`),
-      api(`/vehicles/${encodeURIComponent(id)}/commands?page_size=5`)
+      api(`/vehicles/${encodeURIComponent(id)}/commands?page_size=5`),
+      api(`/vehicles/${encodeURIComponent(id)}/owners`)
     ]);
     const meta = statusOf(vehicle);
     const stateInfo = vehicle.state || {};
@@ -1186,6 +1187,12 @@ async function openVehicleModal(id) {
       const status = { success: '成功', failed: '失败', pending: '下发中', sent: '已送达', cancelled: '已取消' }[command.status] || command.status;
       return `<div class="mini-alert ${command.status === 'failed' ? 'critical' : ''}"><span class="dot" style="background:${command.status === 'success' ? '#52e0a3' : '#f6b34b'}"></span><div><strong>${escapeHtml(label)} · ${status}</strong><span>${timeAgo(command.created_at)} · ${escapeHtml(command.result || '等待终端响应')}</span></div></div>`;
     }).join('');
+    const ownerRows = (owners.items || []).map((owner) => `
+      <div class="mini-alert">
+        <span class="dot" style="background:${owner.role === 'owner' ? '#52e0a3' : '#6fa6ff'}"></span>
+        <div style="flex:1"><strong>${escapeHtml(owner.username)}</strong><span>${owner.role === 'owner' ? '车主' : '驾驶员'} · ${fmtDate(owner.bound_at)}</span></div>
+        ${canWrite() ? `<button class="icon-btn" title="解绑" data-action="unbind-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('close')}</button>` : ''}
+      </div>`).join('');
     openModal({
       title: '车辆档案',
       subtitle: '车辆基础信息、终端绑定与最近指令',
@@ -1208,6 +1215,10 @@ async function openVehicleModal(id) {
           <div><span>最后位置</span><b class="mono">${stateInfo.lat ? `${Number(stateInfo.lat).toFixed(5)}, ${Number(stateInfo.lon).toFixed(5)}` : '—'}</b></div>
           <div><span>最后上报</span><b>${fmtDate(stateInfo.updated_at)}</b></div>
         </div>
+        <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">车主与驾驶员
+          ${canWrite() ? `<button class="btn btn-sm" data-action="bind-owner" data-id="${escapeAttr(vehicle.id)}">${icon('plus')}绑定</button>` : ''}
+        </div>
+        <div class="owner-list">${ownerRows || '<div class="text-muted" style="font-size:9px">暂无绑定关系</div>'}</div>
         <div class="detail-section-title">最近指令</div>
         ${commands || '<div class="text-muted" style="font-size:9px">暂无指令记录</div>'}
       `,
@@ -1215,6 +1226,47 @@ async function openVehicleModal(id) {
         <button class="btn btn-primary" data-action="locate-vehicle" data-id="${escapeAttr(vehicle.id)}">${icon('locate')}实时定位</button>`
     });
   } catch (error) { toast('加载车辆失败', error.message, 'error'); }
+}
+
+
+function openBindOwnerModal(vehicleId) {
+  openModal({
+    title: '绑定车主/驾驶员',
+    subtitle: '输入 IAM 用户 ID；owner 拥有车辆，driver 仅日常使用',
+    body: `<form id="ownerForm" class="form-grid">
+      <div class="form-field full"><label>用户 ID <em>*</em></label><input name="user_id" required placeholder="IAM 用户 UUID"></div>
+      <div class="form-field full"><label>角色</label><select name="role"><option value="driver">驾驶员 driver</option><option value="owner">车主 owner</option></select></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-owner" data-id="${escapeAttr(vehicleId)}">${icon('check')}绑定</button>`
+  });
+}
+
+async function saveVehicleOwner(vehicleId) {
+  const form = $('#ownerForm');
+  if (!form?.reportValidity()) return;
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/owners`, {
+      method: 'POST',
+      body: Object.fromEntries(new FormData(form).entries())
+    });
+    closeModal();
+    toast('绑定成功');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('绑定失败', error.message, 'error');
+  }
+}
+
+async function unbindVehicleOwner(vehicleId, userId) {
+  const ok = await confirmDialog({ title: '解绑用户', message: '解绑后该用户不再关联此车辆。', confirmText: '解绑', danger: true });
+  if (!ok) return;
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/owners/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+    toast('已解绑');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('解绑失败', error.message, 'error');
+  }
 }
 
 function openAddVehicleModal() {
@@ -2423,6 +2475,9 @@ async function handleAction(element, event) {
     case 'refresh': refreshCurrent(); break;
     case 'add-vehicle': openAddVehicleModal(); break;
     case 'add-user': openAddUserModal(); break;
+    case 'bind-owner': openBindOwnerModal(id); break;
+    case 'save-owner': saveVehicleOwner(id); break;
+    case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;
     case 'save-user': saveIamUser(); break;
     case 'save-reset': saveIamPassword(id); break;
     case 'reset-user': openResetUserModal(id, element.dataset.name || ''); break;
