@@ -153,7 +153,10 @@ impl FromRequestParts<AppState> for AuthUser {
         if state.is_access_revoked(&claims.jti).await? {
             return Err(AppError::unauthorized("登录凭证已注销"));
         }
-        if state.is_user_token_revoked(&claims.sub, claims.iat as i64) {
+        if state
+            .is_user_token_revoked(&claims.sub, claims.iat as i64)
+            .await?
+        {
             return Err(AppError::unauthorized("用户凭证已失效"));
         }
         Ok(AuthUser {

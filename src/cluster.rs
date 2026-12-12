@@ -36,6 +36,7 @@ const GATEWAY_CHANNEL_PREFIX: &str = "tsp:gateway:";
 const EVENTS_CHANNEL: &str = "tsp:events";
 const JT808_KICK_CHANNEL: &str = "tsp:jt808:kick";
 const REVOKED_TOKEN_PREFIX: &str = "tsp:revoked:";
+const REVOKED_USER_PREFIX: &str = "tsp:revoked-user:";
 const TERMINAL_CACHE_PREFIX: &str = "tsp:terminal:";
 const TERMINAL_CACHE_TTL_SECONDS: u64 = 60;
 
@@ -220,6 +221,45 @@ impl Cluster {
                 AppError::internal("Redis 凭证吊销失败")
             })?;
         Ok(())
+    }
+
+    pub(crate) async fn revoke_user_tokens(
+        &self,
+        user_id: &str,
+        cutoff: i64,
+        ttl_seconds: u64,
+    ) -> AppResult<()> {
+        let Some(mut connection) = self.connection() else {
+            return Ok(());
+        };
+        let key = format!("{REVOKED_USER_PREFIX}{user_id}");
+        redis::cmd("SETEX")
+            .arg(key)
+            .arg(ttl_seconds.max(1))
+            .arg(cutoff)
+            .query_async::<()>(&mut connection)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "Redis revoke user tokens failed");
+                AppError::internal("Redis 用户凭证吊销失败")
+            })?;
+        Ok(())
+    }
+
+    pub(crate) async fn user_token_cutoff(&self, user_id: &str) -> AppResult<Option<i64>> {
+        let Some(mut connection) = self.connection() else {
+            return Ok(None);
+        };
+        let key = format!("{REVOKED_USER_PREFIX}{user_id}");
+        let cutoff: Option<i64> = redis::cmd("GET")
+            .arg(key)
+            .query_async(&mut connection)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "Redis user revocation check failed");
+                AppError::internal("Redis 用户凭证状态查询失败")
+            })?;
+        Ok(cutoff)
     }
 
     /// Read-through cache for terminal -> vehicle binding and metadata.
@@ -617,6 +657,25 @@ mod tests {
         assert_eq!(
             session.map(|session| session.peer),
             Some("peer-node".to_string())
+        );
+    }
+    #[tokio::test]
+    async fn redis_user_revocation_roundtrip() {
+        let Ok(url) = std::env::var("TSP_TEST_REDIS_URL") else {
+            return;
+        };
+        let cluster = Cluster::connect(&url, "test-api", "api")
+            .await
+            .expect("redis cluster");
+        let user = format!("test-user-{}", uuid::Uuid::new_v4());
+        let cutoff = chrono::Utc::now().timestamp();
+        cluster
+            .revoke_user_tokens(&user, cutoff, 60)
+            .await
+            .expect("revoke");
+        assert_eq!(
+            cluster.user_token_cutoff(&user).await.unwrap(),
+            Some(cutoff)
         );
     }
 }

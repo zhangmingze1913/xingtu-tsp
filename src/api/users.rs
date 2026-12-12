@@ -153,7 +153,7 @@ pub async fn update(
             &format!("role={}", payload.role.trim()),
         )
         .await?;
-    state.revoke_user_tokens(&id);
+    state.revoke_user_tokens(&id).await?;
     if let Err(error) = state.db.revoke_refresh_for_user(&id).await {
         tracing::warn!(%error, "failed to revoke refresh tokens for updated user");
     }
@@ -195,7 +195,7 @@ pub async fn delete(
             &format!("username={}", target.username),
         )
         .await?;
-    state.revoke_user_tokens(&id);
+    state.revoke_user_tokens(&id).await?;
     if let Err(error) = state.db.revoke_refresh_for_user(&id).await {
         tracing::warn!(%error, "failed to revoke refresh tokens for deleted user");
     }
@@ -232,7 +232,7 @@ pub async fn reset_password(
             "",
         )
         .await?;
-    state.revoke_user_tokens(&id);
+    state.revoke_user_tokens(&id).await?;
     if let Err(error) = state.db.revoke_refresh_for_user(&id).await {
         tracing::warn!(%error, "failed to revoke refresh tokens after password reset");
     }

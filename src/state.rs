@@ -256,21 +256,45 @@ impl AppState {
 
     /// Revoke every access token issued for a user up to now. Tokens carry
     /// `iat`; a later login gets a newer `iat` and is unaffected.
-    pub(crate) fn revoke_user_tokens(&self, user_id: &str) {
+    pub(crate) async fn revoke_user_tokens(&self, user_id: &str) -> AppResult<()> {
+        let cutoff = chrono::Utc::now().timestamp();
         if let Ok(mut entries) = self.revoked_users.write() {
             if entries.len() > 8192 {
                 entries.clear();
             }
-            entries.insert(user_id.to_string(), chrono::Utc::now().timestamp());
+            entries.insert(user_id.to_string(), cutoff);
         }
+        if self.cluster.enabled() {
+            self.cluster
+                .revoke_user_tokens(user_id, cutoff, 3600)
+                .await?;
+        }
+        Ok(())
     }
 
-    pub(crate) fn is_user_token_revoked(&self, user_id: &str, issued_at: i64) -> bool {
-        self.revoked_users
-            .read()
-            .ok()
-            .and_then(|entries| entries.get(user_id).copied())
-            .is_some_and(|cutoff| issued_at < cutoff)
+    pub(crate) async fn is_user_token_revoked(
+        &self,
+        user_id: &str,
+        issued_at: i64,
+    ) -> AppResult<bool> {
+        if let Ok(entries) = self.revoked_users.read() {
+            if entries
+                .get(user_id)
+                .is_some_and(|cutoff| issued_at < *cutoff)
+            {
+                return Ok(true);
+            }
+        }
+        if !self.cluster.enabled() {
+            return Ok(false);
+        }
+        let Some(cutoff) = self.cluster.user_token_cutoff(user_id).await? else {
+            return Ok(false);
+        };
+        if let Ok(mut entries) = self.revoked_users.write() {
+            entries.insert(user_id.to_string(), cutoff);
+        }
+        Ok(issued_at < cutoff)
     }
 
     pub(crate) async fn revoke_access(&self, jti: &str, ttl: Duration) -> AppResult<()> {

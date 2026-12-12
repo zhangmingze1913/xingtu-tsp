@@ -96,8 +96,10 @@ admin_cannot_delete_self
 ## 限制
 
 ```text
-更新/删除用户会即时吊销该用户已签发 JWT + refresh token（单节点内存表）
-集群模式下吊销未通过 Redis 传播到其他节点
+更新/删除/重置密码会即时吊销该用户已签发 JWT + refresh token
+单节点：进程内 cutoff
+集群模式：Redis `tsp:revoked-user:<id>` 传播，各节点鉴权时查询
+
 管理员重置密码已实现；未实现用户自助改密/强制改密
 未实现 IAM 策略/角色继承
 未实现管理员组织切换
