@@ -185,3 +185,57 @@ test('mobile sidebar opens IAM', async ({ page }) => {
   await expect(page.locator('[data-action="add-user"]')).toBeVisible();
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
 });
+
+test('owner transfer through UI', async ({ page, request }) => {
+  const token = await apiToken(request);
+  const tail = suffix();
+  const vin = `LSVAA2A41NX${tail}`;
+  const plate = `TRF${tail.slice(-4)}`;
+  const username = `newowner${tail}`;
+  const headers = { Authorization: `Bearer ${token}` };
+  const vehicle = await request.post('/api/vehicles', {
+    headers,
+    data: {
+      vin,
+      plate_no: plate,
+      model: 'TRF-1',
+      driver_name: 'Transfer',
+      driver_phone: '13800138013',
+      org_name: 'Org-E2E'
+    }
+  });
+  expect(vehicle.ok()).toBeTruthy();
+  const vehicleId = (await vehicle.json()).id;
+  const issued = await request.post(`/api/vehicles/${vehicleId}/activation`, { headers });
+  expect(issued.ok()).toBeTruthy();
+  const code = (await issued.json()).code;
+  const activated = await request.post(`/api/vehicles/${vehicleId}/activate`, {
+    headers,
+    data: { code }
+  });
+  expect(activated.ok()).toBeTruthy();
+
+  const target = await request.post('/api/users', {
+    headers,
+    data: {
+      username,
+      password: 'newowner123',
+      display_name: 'New Owner',
+      role: 'operator',
+      org_name: 'Org-E2E'
+    }
+  });
+  expect(target.ok()).toBeTruthy();
+  const targetId = (await target.json()).id;
+
+  await uiLogin(page);
+  await page.click('[data-view="vehicles"]');
+  await page.click(`tr[data-action="vehicle-detail"]:has-text("${plate}")`);
+  await expect(page.locator('#modalRoot')).toContainText('车主与驾驶员');
+  await page.click('[data-action="transfer-owner"]');
+  await expect(page.locator('#transferOwnerForm')).toBeVisible();
+  await page.selectOption('#transferOwnerForm [name="to_user_id"]', targetId);
+  await page.click('[data-action="save-transfer"]');
+  await expect(page.locator('#modalRoot')).toContainText(username);
+  await expect(page.locator('#modalRoot')).toContainText('车主');
+});
