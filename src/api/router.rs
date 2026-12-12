@@ -12,8 +12,9 @@ use tower_http::{
 
 use super::{
     alerts, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960, geofences,
-    health, integrations, media, openapi, orgs, resellers, security, telemetry, terminal_downlink,
-    terminals, trips, vehicle_activation, vehicle_keys, vehicles, webhooks, ws,
+    health, integrations, media, openapi, orgs, ota, resellers, security, telemetry,
+    terminal_downlink, terminals, trips, vehicle_activation, vehicle_keys, vehicle_shadow,
+    vehicles, webhooks, ws,
 };
 use crate::{error::AppError, state::AppState};
 
@@ -67,6 +68,17 @@ pub fn build_router(state: AppState) -> Router {
             "/vehicles/{id}/key-commands",
             post(vehicle_keys::key_command),
         )
+        .route("/vehicles/{id}/shadow", get(vehicle_shadow::get))
+        .route(
+            "/vehicles/{id}/shadow/desired",
+            axum::routing::put(vehicle_shadow::put_desired),
+        )
+        .route(
+            "/vehicles/{id}/shadow/reported",
+            post(vehicle_shadow::put_reported),
+        )
+        .route("/vehicles/{id}/ota", get(ota::list).post(ota::create))
+        .route("/vehicles/{id}/ota/{job_id}/report", post(ota::report))
         .route(
             "/vehicles/{id}/activation",
             get(vehicle_activation::get).post(vehicle_activation::issue),

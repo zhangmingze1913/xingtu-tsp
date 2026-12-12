@@ -61,6 +61,7 @@ pub mod gb32960;
 pub mod geofences;
 pub mod jt809;
 pub mod orgs;
+pub mod ota;
 pub mod pii_vault;
 pub mod resellers;
 pub mod telemetry;
@@ -74,6 +75,7 @@ pub mod trips;
 pub mod users;
 pub mod vehicle_activation;
 pub mod vehicle_keys;
+pub mod vehicle_shadow;
 pub mod vehicles;
 pub mod webhooks;
 

@@ -126,3 +126,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [数字钥匙与远控授权](VEHICLE_KEYS.md)
 
 - [MQTT 遥测桥](MQTT_BRIDGE.md)
+
+- [设备影子与 OTA](OTA_SHADOW.md)

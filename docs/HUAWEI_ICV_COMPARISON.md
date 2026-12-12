@@ -266,7 +266,15 @@ HJ1239/合作方协议全文
 真实 MQTT 设备
 ```
 
-### Step 4：OTA/设备影子（P1）
+### Step 4：OTA/设备影子（P1）——已实现
+
+```text
+device_shadows desired/reported + version
+ota_jobs pending/downloading/installed/failed
+GET/PUT/POST API + 审计
+```
+
+文档：`docs/OTA_SHADOW.md`
 
 ```text
 设备期望状态/上报状态

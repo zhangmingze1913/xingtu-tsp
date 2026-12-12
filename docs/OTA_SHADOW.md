@@ -1,0 +1,132 @@
+# 设备影子与 OTA（Step 4）
+
+> 版本：0.1.0（2026-12-12）
+> 对照：华为云 VDAS 的设备管理/OTA 能力
+> 范围：desired/reported shadow、版本号、OTA 任务与回执状态机；不包含固件签名验证/差分升级/灰度批次。
+
+## 设备影子
+
+```http
+GET  /api/vehicles/{id}/shadow
+PUT  /api/vehicles/{id}/shadow/desired
+POST /api/vehicles/{id}/shadow/reported
+```
+
+示例：
+
+```json
+PUT /api/vehicles/veh/shadow/desired
+{"ac": true, "target_soc": 80}
+```
+
+```json
+POST /api/vehicles/veh/shadow/reported
+{"ac": true, "soc": 79}
+```
+
+返回：
+
+```json
+{
+  "vehicle_id": "veh",
+  "desired": {"ac": true, "target_soc": 80},
+  "reported": {"ac": true, "soc": 79},
+  "version": 2,
+  "updated_at": "..."
+}
+```
+
+规则：
+
+```text
+desired/reported 必须是 JSON object
+每次更新 version+1
+desired 更新不覆盖 reported，反之亦然
+无记录时 version=0
+```
+
+## OTA
+
+```http
+POST /api/vehicles/{id}/ota
+GET  /api/vehicles/{id}/ota
+POST /api/vehicles/{id}/ota/{job_id}/report
+```
+
+创建：
+
+```json
+{
+  "version": "1.2.3",
+  "url": "https://example.com/fw.bin",
+  "sha256": "64-hex"
+}
+```
+
+状态机：
+
+```text
+pending -> downloading -> installed
+pending -> installed
+pending -> failed
+downloading -> failed
+installed/failed 为终态
+failed 必须带 error
+```
+
+限制：
+
+```text
+url 仅 http(s)，<=512
+sha256 必须 64 hex
+任务不执行下载，下载由终端完成
+```
+
+## 数据表
+
+```text
+device_shadows
+  vehicle_id PK
+  desired_json / reported_json
+  version
+  updated_at
+
+ota_jobs
+  id PK
+  vehicle_id / org_name
+  firmware_version
+  url / sha256
+  status
+  created_by / error
+  created_at / updated_at / completed_at
+```
+
+## 测试
+
+```text
+shadow_and_ota_lifecycle
+shadow_roundtrips_and_versions
+ota_status_is_scoped_to_vehicle
+```
+
+覆盖：
+
+```text
+shadow version 0/1/2
+desired/reported 合并语义
+OTA 创建/列表
+非法 sha 400
+downloading -> installed
+终态后再回执 409
+跨车辆 OTA 更新拒绝
+```
+
+## 限制
+
+```text
+未做固件签名验证
+未做差分升级
+未做批次/灰度/暂停
+未做设备侧下载/安装执行器
+未做 OTA 任务超时扫描
+```

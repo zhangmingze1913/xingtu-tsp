@@ -242,6 +242,35 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0033_device_shadows",
+            "CREATE TABLE IF NOT EXISTS device_shadows (
+                 vehicle_id VARCHAR(64) PRIMARY KEY,
+                 desired_json TEXT NOT NULL,
+                 reported_json TEXT NOT NULL,
+                 version BIGINT NOT NULL,
+                 updated_at VARCHAR(40) NOT NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
+            "0034_ota_jobs",
+            "CREATE TABLE IF NOT EXISTS ota_jobs (
+                 id VARCHAR(64) PRIMARY KEY,
+                 vehicle_id VARCHAR(64) NOT NULL,
+                 org_name VARCHAR(128) NOT NULL,
+                 firmware_version VARCHAR(64) NOT NULL,
+                 url VARCHAR(512) NOT NULL,
+                 sha256 VARCHAR(64) NOT NULL,
+                 status VARCHAR(24) NOT NULL,
+                 created_by VARCHAR(128) NOT NULL,
+                 error VARCHAR(512) NULL,
+                 created_at VARCHAR(40) NOT NULL,
+                 updated_at VARCHAR(40) NOT NULL,
+                 completed_at VARCHAR(40) NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0032_vehicle_keys",
             "CREATE TABLE IF NOT EXISTS vehicle_keys (
                  id VARCHAR(64) PRIMARY KEY,

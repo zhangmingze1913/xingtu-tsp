@@ -684,6 +684,141 @@
           }
         }
       }
+    },
+    "/vehicles/{id}/shadow": {
+      "get": {
+        "summary": "Read device shadow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shadow"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/shadow/desired": {
+      "put": {
+        "summary": "Replace desired shadow (write)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shadow"
+          },
+          "400": {
+            "description": "Invalid JSON object"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/shadow/reported": {
+      "post": {
+        "summary": "Replace reported shadow (write)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shadow"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/ota": {
+      "get": {
+        "summary": "List OTA jobs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jobs"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create OTA job (write)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/ota/{job_id}/report": {
+      "post": {
+        "summary": "Report OTA status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          },
+          "409": {
+            "description": "Invalid transition"
+          }
+        }
+      }
     }
   }
 }
