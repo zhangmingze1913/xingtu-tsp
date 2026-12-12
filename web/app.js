@@ -1222,7 +1222,9 @@ async function openVehicleModal(id) {
           <div><span>最后位置</span><b class="mono">${stateInfo.lat ? `${Number(stateInfo.lat).toFixed(5)}, ${Number(stateInfo.lon).toFixed(5)}` : '—'}</b></div>
           <div><span>最后上报</span><b>${fmtDate(stateInfo.updated_at)}</b></div>
         </div>
-        <div class="detail-section-title">设备影子 · v${Number(shadow.version || 0)}</div>
+        <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">设备影子 · v${Number(shadow.version || 0)}
+          ${canWrite() ? `<button class="btn btn-sm" data-action="edit-shadow" data-id="${escapeAttr(vehicle.id)}">${icon('edit')}编辑</button>` : ''}
+        </div>
         <div class="shadow-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div><span class="text-muted" style="font-size:9px">desired</span><pre class="mono" style="white-space:pre-wrap;font-size:10px;margin:4px 0">${escapeHtml(JSON.stringify(shadow.desired || {}, null, 2))}</pre></div>
           <div><span class="text-muted" style="font-size:9px">reported</span><pre class="mono" style="white-space:pre-wrap;font-size:10px;margin:4px 0">${escapeHtml(JSON.stringify(shadow.reported || {}, null, 2))}</pre></div>
@@ -1323,6 +1325,52 @@ async function saveOwnerTransfer(vehicleId, fromUserId) {
   }
 }
 
+
+
+async function openShadowModal(vehicleId) {
+  let shadow;
+  try {
+    shadow = await api(`/vehicles/${encodeURIComponent(vehicleId)}/shadow`);
+  } catch (error) {
+    toast('加载影子失败', error.message, 'error');
+    return;
+  }
+  openModal({
+    title: '编辑期望状态',
+    subtitle: '保存后 desired 更新，version+1；设备上报 reported',
+    body: `<form id="shadowForm" class="form-grid">
+      <div class="form-field full"><label>desired JSON <em>*</em></label><textarea name="desired" rows="8" required>${escapeHtml(JSON.stringify(shadow.desired || {}, null, 2))}</textarea></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-shadow" data-id="${escapeAttr(vehicleId)}">${icon('check')}保存</button>`
+  });
+}
+
+async function saveShadowDesired(vehicleId) {
+  const form = $('#shadowForm');
+  if (!form?.reportValidity()) return;
+  let desired;
+  try {
+    desired = JSON.parse(new FormData(form).get('desired'));
+  } catch {
+    toast('JSON 格式错误', '请输入合法的 JSON object', 'error');
+    return;
+  }
+  if (typeof desired !== 'object' || Array.isArray(desired) || desired === null) {
+    toast('JSON 格式错误', 'desired 必须是 object', 'error');
+    return;
+  }
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/shadow/desired`, {
+      method: 'PUT',
+      body: desired
+    });
+    closeModal();
+    toast('期望状态已更新');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('更新影子失败', error.message, 'error');
+  }
+}
 
 function openOtaModal(vehicleId) {
   openModal({
@@ -2611,6 +2659,8 @@ async function handleAction(element, event) {
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;
     case 'transfer-owner': openTransferOwnerModal(element.dataset.vehicleId, element.dataset.userId); break;
     case 'add-ota': openOtaModal(id); break;
+    case 'edit-shadow': openShadowModal(id); break;
+    case 'save-shadow': saveShadowDesired(id); break;
     case 'save-ota': saveOtaJob(id); break;
     case 'ota-report': openOtaReportModal(element.dataset.vehicleId, element.dataset.jobId, element.dataset.status); break;
     case 'save-ota-report': saveOtaReport(element.dataset.vehicleId, element.dataset.jobId); break;

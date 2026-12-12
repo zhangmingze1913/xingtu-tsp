@@ -127,6 +127,7 @@ downloading -> installed
 
 ```text
 设备影子 desired/reported/version
+车辆详情“编辑期望状态”入口（desired JSON）
 OTA 任务版本/状态/错误/时间
 车辆详情“创建 OTA”入口（版本/URL/SHA-256）
 OTA 回执入口（downloading/installed/failed）

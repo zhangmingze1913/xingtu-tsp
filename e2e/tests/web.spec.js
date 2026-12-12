@@ -81,6 +81,10 @@ test('vehicle create and detail', async ({ page }) => {
   await page.selectOption('#otaReportForm [name="status"]', 'installed');
   await page.click('[data-action="save-ota-report"]');
   await expect(page.locator('#modalRoot')).toContainText('已安装');
+  await page.click('[data-action="edit-shadow"]');
+  await page.fill('#shadowForm [name="desired"]', '{"ac":true}');
+  await page.click('[data-action="save-shadow"]');
+  await expect(page.locator('#modalRoot')).toContainText('"ac": true');
   await page.click('[data-action="bind-owner"]');
   await expect(page.locator('#ownerForm select[name="user_id"]')).toBeVisible();
   await page.click('button.modal-close');
