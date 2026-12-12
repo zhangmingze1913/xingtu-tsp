@@ -69,6 +69,8 @@ test('vehicle create and detail', async ({ page }) => {
   await expect(page.locator('#modalRoot h3')).toContainText('车辆档案');
   await expect(page.locator('#modalRoot')).toContainText(vin);
   await expect(page.locator('#modalRoot')).toContainText('车主与驾驶员');
+  await page.click('[data-action="bind-owner"]');
+  await expect(page.locator('#ownerForm select[name="user_id"]')).toBeVisible();
   await page.click('button.modal-close');
   await expect(page.locator('#modalRoot')).not.toHaveClass(/open/);
 });

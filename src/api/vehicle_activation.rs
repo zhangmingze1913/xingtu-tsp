@@ -271,6 +271,30 @@ pub async fn unbind_owner(
     Ok(Json(json!({"user_id": user_id, "unbound": true})))
 }
 
+pub async fn owner_candidates(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    let vehicle = access_vehicle(&state, &user, &id).await?;
+    let users = state
+        .db
+        .list_users_by_org(&vehicle.vehicle.org_name)
+        .await?;
+    let items: Vec<Value> = users
+        .into_iter()
+        .map(|user| {
+            json!({
+                "id": user.id,
+                "username": user.username,
+                "display_name": user.display_name,
+                "role": user.role
+            })
+        })
+        .collect();
+    Ok(Json(json!({"items": items})))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

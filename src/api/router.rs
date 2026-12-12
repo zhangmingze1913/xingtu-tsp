@@ -102,6 +102,10 @@ pub fn build_router(state: AppState) -> Router {
             get(vehicle_activation::owners).post(vehicle_activation::bind_owner),
         )
         .route(
+            "/vehicles/{id}/owner-candidates",
+            get(vehicle_activation::owner_candidates),
+        )
+        .route(
             "/vehicles/{id}/owners/{user_id}",
             axum::routing::delete(vehicle_activation::unbind_owner),
         )

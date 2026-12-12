@@ -1229,15 +1229,25 @@ async function openVehicleModal(id) {
 }
 
 
-function openBindOwnerModal(vehicleId) {
+async function openBindOwnerModal(vehicleId) {
+  let candidates = [];
+  try {
+    candidates = (await api(`/vehicles/${encodeURIComponent(vehicleId)}/owner-candidates`)).items || [];
+  } catch (error) {
+    toast('加载用户失败', error.message, 'error');
+    return;
+  }
+  const options = candidates.map((user) =>
+    `<option value="${escapeAttr(user.id)}">${escapeHtml(user.username)} · ${escapeHtml(user.display_name)} (${escapeHtml(user.role)})</option>`
+  ).join('');
   openModal({
     title: '绑定车主/驾驶员',
-    subtitle: '输入 IAM 用户 ID；owner 拥有车辆，driver 仅日常使用',
+    subtitle: '仅显示车辆所属组织的用户',
     body: `<form id="ownerForm" class="form-grid">
-      <div class="form-field full"><label>用户 ID <em>*</em></label><input name="user_id" required placeholder="IAM 用户 UUID"></div>
+      <div class="form-field full"><label>用户 <em>*</em></label><select name="user_id" required>${options || '<option value="">暂无可绑定用户</option>'}</select></div>
       <div class="form-field full"><label>角色</label><select name="role"><option value="driver">驾驶员 driver</option><option value="owner">车主 owner</option></select></div>
     </form>`,
-    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-owner" data-id="${escapeAttr(vehicleId)}">${icon('check')}绑定</button>`
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-owner" data-id="${escapeAttr(vehicleId)}" ${options ? '' : 'disabled'}>${icon('check')}绑定</button>`
   });
 }
 

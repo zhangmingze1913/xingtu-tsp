@@ -57,6 +57,35 @@ async fn owner_binding_management_and_last_owner_guard() {
         )
         .await
         .expect("user");
+    state
+        .db
+        .create_user(
+            "outsider",
+            &hash_password("driver123").expect("hash"),
+            "Outsider",
+            "viewer",
+            "Org-B",
+        )
+        .await
+        .expect("outsider");
+    let (status, candidates) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/vehicles/{id}/owner-candidates"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{candidates}");
+    let names: Vec<&str> = candidates["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["username"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"driver1"));
+    assert!(!names.contains(&"outsider"));
+
     let (status, owners) = common::request(
         &app,
         Method::POST,

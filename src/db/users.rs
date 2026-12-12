@@ -152,6 +152,28 @@ impl Db {
         Ok(result.rows_affected() > 0)
     }
 
+    pub async fn list_users_by_org(&self, org_name: &str) -> AppResult<Vec<User>> {
+        let rows = self
+            .query(
+                "SELECT id, username, display_name, role, org_name, created_at
+                 FROM users WHERE org_name = ?1 ORDER BY username",
+            )
+            .bind(org_name)
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| User {
+                id: row.get(0),
+                username: row.get(1),
+                display_name: row.get(2),
+                role: row.get(3),
+                org_name: row.get(4),
+                created_at: row.get(5),
+            })
+            .collect())
+    }
+
     pub async fn update_user_access(
         &self,
         id: &str,
