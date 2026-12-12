@@ -58,6 +58,7 @@ async fn admin_can_manage_iam_users() {
     let (status, _) = common::request(&app, Method::GET, "/api/users", Some(ops), None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     let (status, updated) = common::request(
         &app,
         Method::PATCH,

@@ -28,6 +28,7 @@ pub struct AppState {
     pub(crate) dashboard_cache: Arc<DashboardCache>,
     pub(crate) jwt: Arc<JwtKeys>,
     revoked_tokens: Arc<TokenRevocations>,
+    revoked_users: Arc<std::sync::RwLock<std::collections::HashMap<String, i64>>>,
 }
 
 struct TokenRevocations {
@@ -218,6 +219,7 @@ impl AppStateBuilder {
             dashboard_cache: Arc::new(DashboardCache::new(Duration::from_secs(2))),
             jwt,
             revoked_tokens: Arc::new(TokenRevocations::new()),
+            revoked_users: Arc::new(std::sync::RwLock::new(std::collections::HashMap::new())),
         })
     }
 }
@@ -250,6 +252,25 @@ impl AppState {
             self.revoked_tokens.mark_valid(jti, Duration::from_secs(5));
         }
         Ok(revoked)
+    }
+
+    /// Revoke every access token issued for a user up to now. Tokens carry
+    /// `iat`; a later login gets a newer `iat` and is unaffected.
+    pub(crate) fn revoke_user_tokens(&self, user_id: &str) {
+        if let Ok(mut entries) = self.revoked_users.write() {
+            if entries.len() > 8192 {
+                entries.clear();
+            }
+            entries.insert(user_id.to_string(), chrono::Utc::now().timestamp());
+        }
+    }
+
+    pub(crate) fn is_user_token_revoked(&self, user_id: &str, issued_at: i64) -> bool {
+        self.revoked_users
+            .read()
+            .ok()
+            .and_then(|entries| entries.get(user_id).copied())
+            .is_some_and(|cutoff| issued_at < cutoff)
     }
 
     pub(crate) async fn revoke_access(&self, jti: &str, ttl: Duration) -> AppResult<()> {

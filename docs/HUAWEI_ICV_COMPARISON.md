@@ -347,6 +347,7 @@ PATCH/DELETE /api/users/{id}
 组织归属
 防自删/最后管理员删除
 IAM 审计
+用户更新/删除即时吊销 JWT/refresh（单节点）
 ```
 
 未完成：

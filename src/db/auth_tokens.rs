@@ -74,6 +74,19 @@ impl Db {
         Ok(())
     }
 
+    pub(crate) async fn revoke_refresh_for_user(&self, user_id: &str) -> AppResult<()> {
+        let sql = self.sql(
+            "UPDATE refresh_tokens SET revoked_at = ?2
+             WHERE user_id = ?1 AND revoked_at IS NULL",
+        );
+        self.query(&sql)
+            .bind(user_id)
+            .bind(now_iso())
+            .execute(self.pool())
+            .await?;
+        Ok(())
+    }
+
     pub(crate) async fn revoke_refresh_by_hash(&self, token_hash: &str) -> AppResult<()> {
         let sql = self.sql(
             "UPDATE refresh_tokens SET revoked_at = ?2
