@@ -63,6 +63,15 @@ iam.user.delete
 
 ## 测试
 
+双节点 E2E（2026-12-13，共享 PostgreSQL + Redis + JWT key）：
+
+```text
+A 登录 clusteruser 签发 token -> GET /api/vehicles 200
+B PATCH /api/users/{id}
+A 同一 token GET /api/vehicles -> 401
+Redis tsp:revoked-user:<id> 写入 cutoff
+```
+
 ```text
 admin_can_manage_iam_users
 admin_cannot_delete_self
