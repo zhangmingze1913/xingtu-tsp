@@ -117,3 +117,57 @@ test('alert acknowledge and command dispatch', async ({ page, request }) => {
   await page.click('#confirmYes');
   await expect(page.locator('text=指令已下发')).toBeVisible();
 });
+
+test('live map and media page', async ({ page, request }) => {
+  const token = await apiToken(request);
+  const tail = suffix();
+  const vin = `LSVAA2A41NX${tail}`;
+  const plate = `MAP${tail.slice(-4)}`;
+  const headers = { Authorization: `Bearer ${token}` };
+  const vehicle = await request.post('/api/vehicles', {
+    headers,
+    data: {
+      vin,
+      plate_no: plate,
+      model: 'MAP-1',
+      driver_name: 'Map Driver',
+      driver_phone: '13800138011',
+      org_name: 'Org-E2E'
+    }
+  });
+  expect(vehicle.ok()).toBeTruthy();
+  const vehicleId = (await vehicle.json()).id;
+  const telemetry = await request.post('/api/telemetry', {
+    headers,
+    data: {
+      vehicle_id: vehicleId,
+      lat: 31.2304,
+      lon: 121.4737,
+      speed: 35,
+      heading: 90,
+      ignition: true,
+      soc: 70
+    }
+  });
+  expect(telemetry.ok()).toBeTruthy();
+
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+
+  await uiLogin(page);
+  await page.click('[data-view="live"]');
+  await expect(page.locator('#liveMap')).toBeVisible();
+  await page.click(`[data-action="select-live"][data-id="${vehicleId}"]`);
+  await expect(page.locator('#livePlate')).toContainText(plate);
+  const canvas = await page.locator('#liveMap').evaluate((el) => [el.width, el.height]);
+  expect(canvas[0]).toBeGreaterThan(100);
+  expect(canvas[1]).toBeGreaterThan(100);
+
+  await page.click('[data-view="media"]');
+  await expect(page.locator('iframe[src="/media"]')).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(errors).toEqual([]);
+});
