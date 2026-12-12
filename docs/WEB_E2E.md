@@ -39,13 +39,23 @@ $env:TSP_ADMIN_PASSWORD='admin123'
 .\target\debug\xingtu-tsp.exe
 ```
 
-Playwright 脚本使用临时目录安装，不进入仓库：
+仓库内套件：
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+覆盖：
 
 ```text
-npm install playwright@1.49.0
-node iam-e2e.cjs
-node ops-e2e.cjs
+IAM 新建/重置/删除
+车辆新增/详情
+告警确认/远控下发
 ```
+
 
 ## 已发现并修复
 
@@ -59,7 +69,7 @@ node ops-e2e.cjs
 ## 限制
 
 ```text
-E2E 脚本未纳入 CI
+套件已入库，但未纳入 CI
 未覆盖移动端/视觉回归
 未做移动端
 未做视觉回归

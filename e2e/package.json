@@ -1,0 +1,15 @@
+{
+  "name": "xingtu-tsp-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Playwright browser smoke tests for xingtu-tsp",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.0"
+  },
+  "dependencies": {
+    "default-workspace": "file:../.."
+  }
+}

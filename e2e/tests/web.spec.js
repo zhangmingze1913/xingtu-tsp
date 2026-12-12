@@ -1,0 +1,119 @@
+const { test, expect } = require('@playwright/test');
+
+async function uiLogin(page) {
+  await page.goto('/');
+  await page.fill('#username', 'admin');
+  await page.fill('#password', 'admin123');
+  await page.click('#loginBtn');
+  await expect(page.locator('#appView')).not.toHaveClass(/hidden/);
+}
+
+async function apiToken(request) {
+  const response = await request.post('/api/auth/login', {
+    data: { username: 'admin', password: 'admin123' }
+  });
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+  return body.token || body.access_token;
+}
+
+function suffix() {
+  return Date.now().toString().slice(-6);
+}
+
+test('IAM create, reset and delete', async ({ page }) => {
+  const username = `e2e${suffix()}`;
+  await uiLogin(page);
+  await page.click('[data-view="iam"]');
+  await expect(page.locator('[data-action="add-user"]')).toBeVisible();
+
+  await page.click('[data-action="add-user"]');
+  await page.fill('#userForm [name="username"]', username);
+  await page.fill('#userForm [name="password"]', 'e2epass123');
+  await page.fill('#userForm [name="display_name"]', 'E2E User');
+  await page.selectOption('#userForm [name="role"]', 'operator');
+  await page.fill('#userForm [name="org_name"]', 'Org-E2E');
+  await page.click('[data-action="save-user"]');
+  await expect(page.locator('tbody')).toContainText(username);
+
+  await page.click(`[data-action="reset-user"][data-name="${username}"]`);
+  await page.fill('#resetPasswordForm [name="password"]', 'e2epass456');
+  await page.click('[data-action="save-reset"]');
+  await expect(page.locator('#modalRoot')).not.toHaveClass(/open/);
+
+  await page.click(`[data-action="delete-user"][data-name="${username}"]`);
+  await page.click('#confirmYes');
+  await expect(page.locator('tbody')).not.toContainText(username);
+});
+
+test('vehicle create and detail', async ({ page }) => {
+  const tail = suffix();
+  const vin = `LSVAA2A41NX${tail}`;
+  const plate = `E2E${tail.slice(-4)}`;
+  await uiLogin(page);
+  await page.click('[data-view="vehicles"]');
+  await expect(page.locator('[data-action="add-vehicle"]')).toBeVisible();
+
+  await page.click('[data-action="add-vehicle"]');
+  await page.fill('#addVehicleForm [name="vin"]', vin);
+  await page.fill('#addVehicleForm [name="plate_no"]', plate);
+  await page.fill('#addVehicleForm [name="model"]', 'E2E-1');
+  await page.fill('#addVehicleForm [name="driver_name"]', 'E2E Driver');
+  await page.fill('#addVehicleForm [name="driver_phone"]', '13800138007');
+  await page.fill('#addVehicleForm [name="org_name"]', 'Org-E2E');
+  await page.click('#saveVehicleBtn');
+  await expect(page.locator('#modalRoot')).not.toHaveClass(/open/);
+  await expect(page.locator('tbody')).toContainText(plate);
+
+  await page.click(`tr[data-action="vehicle-detail"]:has-text("${plate}")`);
+  await expect(page.locator('#modalRoot h3')).toContainText('车辆档案');
+  await expect(page.locator('#modalRoot')).toContainText(vin);
+  await page.click('button.modal-close');
+  await expect(page.locator('#modalRoot')).not.toHaveClass(/open/);
+});
+
+test('alert acknowledge and command dispatch', async ({ page, request }) => {
+  const token = await apiToken(request);
+  const tail = suffix();
+  const vin = `LSVAA2A41NX${tail}`;
+  const plate = `ALT${tail.slice(-4)}`;
+  const headers = { Authorization: `Bearer ${token}` };
+  const vehicle = await request.post('/api/vehicles', {
+    headers,
+    data: {
+      vin,
+      plate_no: plate,
+      model: 'ALT-1',
+      driver_name: 'Alert Driver',
+      driver_phone: '13800138008',
+      org_name: 'Org-E2E'
+    }
+  });
+  expect(vehicle.ok()).toBeTruthy();
+  const vehicleId = (await vehicle.json()).id;
+  const telemetry = await request.post('/api/telemetry', {
+    headers,
+    data: {
+      vehicle_id: vehicleId,
+      lat: 31.2304,
+      lon: 121.4737,
+      speed: 150,
+      heading: 90,
+      ignition: true,
+      soc: 60
+    }
+  });
+  expect(telemetry.ok()).toBeTruthy();
+
+  await uiLogin(page);
+  await page.click('[data-view="alerts"]');
+  await expect(page.locator('[data-action="ack-alert"]').first()).toBeVisible();
+  await page.locator('[data-action="ack-alert"]').first().click();
+  await expect(page.locator('[data-action="ack-alert"]')).toHaveCount(0);
+
+  await page.click('[data-view="commands"]');
+  await expect(page.locator('[data-action="send-command"]')).toBeEnabled();
+  await page.click('[data-action="send-command"]');
+  await page.click('#confirmYes');
+  await expect(page.locator('text=指令已下发')).toBeVisible();
+});
