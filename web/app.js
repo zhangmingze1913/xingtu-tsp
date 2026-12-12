@@ -1175,12 +1175,13 @@ function pagination(page, scope) {
 
 async function openVehicleModal(id) {
   try {
-    const [vehicle, page, owners, shadow, ota] = await Promise.all([
+    const [vehicle, page, owners, shadow, ota, keys] = await Promise.all([
       api(`/vehicles/${encodeURIComponent(id)}`),
       api(`/vehicles/${encodeURIComponent(id)}/commands?page_size=5`),
       api(`/vehicles/${encodeURIComponent(id)}/owners`),
       api(`/vehicles/${encodeURIComponent(id)}/shadow`),
-      api(`/vehicles/${encodeURIComponent(id)}/ota`)
+      api(`/vehicles/${encodeURIComponent(id)}/ota`),
+      api(`/vehicles/${encodeURIComponent(id)}/keys`)
     ]);
     const meta = statusOf(vehicle);
     const stateInfo = vehicle.state || {};
@@ -1194,6 +1195,12 @@ async function openVehicleModal(id) {
         <span class="dot" style="background:${owner.role === 'owner' ? '#52e0a3' : '#6fa6ff'}"></span>
         <div style="flex:1"><strong>${escapeHtml(owner.username)}</strong><span>${owner.role === 'owner' ? '车主' : '驾驶员'} · ${fmtDate(owner.bound_at)}</span></div>
         ${canWrite() ? `${owner.role === 'owner' ? `<button class="icon-btn" title="转让车主" data-action="transfer-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('refresh')}</button>` : ''}<button class="icon-btn" title="解绑" data-action="unbind-owner" data-vehicle-id="${escapeAttr(vehicle.id)}" data-user-id="${escapeAttr(owner.user_id)}">${icon('close')}</button>` : ''}
+      </div>`).join('');
+    const keyRows = (keys.items || []).map((key) => `
+      <div class="mini-alert">
+        <span class="dot" style="background:${key.status === 'active' ? '#52e0a3' : '#6b7c91'}"></span>
+        <div style="flex:1"><strong>${escapeHtml(key.subject_name)} · ${escapeHtml(key.subject_type)}</strong><span>${escapeHtml(key.status)} · ${escapeHtml((key.permissions || []).join(','))} · 至 ${fmtDate(key.valid_until)}</span></div>
+        ${canWrite() && key.status === 'active' ? `<button class="icon-btn" title="撤销" data-action="revoke-key" data-vehicle-id="${escapeAttr(vehicle.id)}" data-key-id="${escapeAttr(key.id)}">${icon('close')}</button>` : ''}
       </div>`).join('');
     const otaRows = (ota.items || []).map((job) => {
       const status = { pending: '等待', downloading: '下载中', installed: '已安装', failed: '失败' }[job.status] || job.status;
@@ -1222,6 +1229,10 @@ async function openVehicleModal(id) {
           <div><span>最后位置</span><b class="mono">${stateInfo.lat ? `${Number(stateInfo.lat).toFixed(5)}, ${Number(stateInfo.lon).toFixed(5)}` : '—'}</b></div>
           <div><span>最后上报</span><b>${fmtDate(stateInfo.updated_at)}</b></div>
         </div>
+        <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">数字钥匙
+          ${canWrite() ? `<button class="btn btn-sm" data-action="add-key" data-id="${escapeAttr(vehicle.id)}">${icon('plus')}创建</button>` : ''}
+        </div>
+        <div class="owner-list">${keyRows || '<div class="text-muted" style="font-size:9px">暂无数字钥匙</div>'}</div>
         <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">设备影子 · v${Number(shadow.version || 0)}
           ${canWrite() ? `<button class="btn btn-sm" data-action="edit-shadow" data-id="${escapeAttr(vehicle.id)}">${icon('edit')}编辑</button>` : ''}
         </div>
@@ -1326,6 +1337,55 @@ async function saveOwnerTransfer(vehicleId, fromUserId) {
 }
 
 
+
+
+function openKeyModal(vehicleId) {
+  openModal({
+    title: '创建数字钥匙',
+    subtitle: '明文只显示一次；默认权限按 subject_type 生成',
+    body: `<form id="keyForm" class="form-grid">
+      <div class="form-field full"><label>主体类型</label><select name="subject_type"><option value="driver">驾驶员 driver</option><option value="owner">车主 owner</option><option value="guest">访客 guest</option></select></div>
+      <div class="form-field full"><label>主体名称 <em>*</em></label><input name="subject_name" maxlength="128" required></div>
+      <div class="form-field full"><label>有效期（小时）</label><input name="ttl_hours" type="number" min="1" max="8760" value="24"></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-key" data-id="${escapeAttr(vehicleId)}">${icon('check')}创建</button>`
+  });
+}
+
+async function saveKey(vehicleId) {
+  const form = $('#keyForm');
+  if (!form?.reportValidity()) return;
+  try {
+    const payload = Object.fromEntries(new FormData(form).entries());
+    payload.ttl_hours = Number(payload.ttl_hours) || 24;
+    const result = await api(`/vehicles/${encodeURIComponent(vehicleId)}/keys`, {
+      method: 'POST',
+      body: payload
+    });
+    closeModal();
+    openModal({
+      title: '数字钥匙已创建',
+      subtitle: '明文只显示一次，请立即交付给使用者',
+      body: `<div class="form-field full"><label>Vehicle Key</label><input value="${escapeAttr(result.key)}" readonly class="mono"></div>
+        <p class="text-muted" style="font-size:10px">权限：${escapeHtml((result.permissions || []).join(','))}</p>`,
+      footer: `<button class="btn btn-primary" data-action="key-done" data-id="${escapeAttr(vehicleId)}">${icon('check')}我已保存</button>`
+    });
+  } catch (error) {
+    toast('创建钥匙失败', error.message, 'error');
+  }
+}
+
+async function revokeVehicleKey(vehicleId, keyId) {
+  const ok = await confirmDialog({ title: '撤销数字钥匙', message: '撤销后使用该钥匙的远控请求将立即失败。', confirmText: '撤销', danger: true });
+  if (!ok) return;
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/keys/${encodeURIComponent(keyId)}`, { method: 'DELETE' });
+    toast('钥匙已撤销');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('撤销失败', error.message, 'error');
+  }
+}
 
 async function openShadowModal(vehicleId) {
   let shadow;
@@ -2659,6 +2719,10 @@ async function handleAction(element, event) {
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;
     case 'transfer-owner': openTransferOwnerModal(element.dataset.vehicleId, element.dataset.userId); break;
     case 'add-ota': openOtaModal(id); break;
+    case 'add-key': openKeyModal(id); break;
+    case 'save-key': saveKey(id); break;
+    case 'key-done': closeModal(); openVehicleModal(id); break;
+    case 'revoke-key': revokeVehicleKey(element.dataset.vehicleId, element.dataset.keyId); break;
     case 'edit-shadow': openShadowModal(id); break;
     case 'save-shadow': saveShadowDesired(id); break;
     case 'save-ota': saveOtaJob(id); break;
