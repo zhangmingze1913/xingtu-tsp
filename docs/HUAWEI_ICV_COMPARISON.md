@@ -386,3 +386,7 @@ ADAS/DSM/视频设备与 AI 能力
 多源 IP/多节点压测环境
 地图/移动端/数字钥匙安全载体（SE/TEE）
 ```
+
+---
+
+交付审计：[HUAWEI_ICV_DELIVERY_AUDIT.md](HUAWEI_ICV_DELIVERY_AUDIT.md)
