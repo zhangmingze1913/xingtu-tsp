@@ -21,7 +21,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains  # production onl
 ## 设计说明
 
 ```text
-/media 播放器含内联脚本，使用 SHA-256 哈希精确放行
+/media 播放器含内联脚本，启动时自动计算 SHA-256 并加入 CSP
 未启用 script-src 'unsafe-inline'
 /media 通过同源 iframe 嵌入，故 frame-ancestors 使用 'self'
 HSTS 仅在 TSP_ENV=production 时发送
@@ -39,6 +39,6 @@ Playwright 6/6
 ## 注意
 
 ```text
-播放器内联脚本变更后，必须同步更新 CSP 哈希
+播放器内联脚本变更后无需手工更新：CSP 会从 PLAYER_HTML 自动重算
 前端 token 仍在 localStorage，未在本轮改动
 ```

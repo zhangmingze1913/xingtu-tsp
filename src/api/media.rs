@@ -5,6 +5,8 @@ use axum::{
     response::{Html, IntoResponse, Response},
     Json,
 };
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use sha2::{Digest, Sha256};
 use std::{convert::Infallible, sync::OnceLock, time::Duration};
 
 use crate::{
@@ -260,6 +262,23 @@ document.getElementById('archiveNext').onclick = () => { archivePage += 1; rende
 </script>
 </body>
 </html>"#;
+
+/// SHA-256 CSP hashes for inline `<script>` blocks in the media player.
+pub(crate) fn inline_script_hashes() -> Vec<String> {
+    let mut hashes = Vec::new();
+    let mut rest = PLAYER_HTML;
+    while let Some(start) = rest.find("<script>") {
+        rest = &rest[start + "<script>".len()..];
+        let Some(end) = rest.find("</script>") else {
+            break;
+        };
+        let script = &rest[..end];
+        let digest = Sha256::digest(script.as_bytes());
+        hashes.push(format!("'sha256-{}'", STANDARD.encode(digest)));
+        rest = &rest[end + "</script>".len()..];
+    }
+    hashes
+}
 
 pub async fn player() -> Html<&'static str> {
     Html(PLAYER_HTML)
@@ -550,5 +569,17 @@ mod tests {
             Some("media/1/1/2026/11/24/080001-000000.aac")
         );
         assert!(archive_pair("media/1/1/file.mp4").is_err());
+    }
+}
+
+#[cfg(test)]
+mod csp_tests {
+    use super::*;
+
+    #[test]
+    fn player_inline_scripts_have_hashes() {
+        let hashes = inline_script_hashes();
+        assert_eq!(hashes.len(), 1);
+        assert!(hashes[0].starts_with("'sha256-"));
     }
 }

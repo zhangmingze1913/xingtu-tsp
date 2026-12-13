@@ -23,6 +23,7 @@ async fn security_headers_are_set_on_static_and_api_routes() {
             .to_str()
             .unwrap();
         assert!(csp.contains("script-src 'self'"));
+        assert!(csp.contains("'sha256-"));
         assert!(csp.contains("frame-ancestors 'self'"));
         assert_eq!(
             headers.get(header::X_CONTENT_TYPE_OPTIONS).unwrap(),

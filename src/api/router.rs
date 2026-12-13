@@ -350,6 +350,17 @@ pub fn build_router(state: AppState) -> Router {
         ))
 }
 
+fn content_security_policy() -> &'static str {
+    static CSP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    CSP.get_or_init(|| {
+        let hashes = crate::api::media::inline_script_hashes().join(" ");
+        format!(
+            "default-src 'self'; script-src 'self' {hashes}; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ws: wss:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+        )
+    })
+    .as_str()
+}
+
 async fn csrf_guard(
     State(_state): State<AppState>,
     request: Request<axum::body::Body>,
@@ -390,9 +401,7 @@ async fn security_headers(
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(
-            "default-src 'self'; script-src 'self' 'sha256-82XjDOFRirWbLF9eBehMZIrCf9LAPpBq6IbQYv2qsF8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ws: wss:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
-        ),
+        HeaderValue::from_static(content_security_policy()),
     );
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
