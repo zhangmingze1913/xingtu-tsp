@@ -2758,6 +2758,7 @@ async function openBatchDetail(id) {
       <button class="btn" data-action="batch-retry" data-id="${escapeAttr(id)}">重试失败</button>
       <button class="btn" data-action="batch-rollback" data-id="${escapeAttr(id)}">回滚</button>
       <button class="btn btn-danger" data-action="batch-cancel" data-id="${escapeAttr(id)}">取消</button>` : ''}
+      ${canWrite() ? `<a class="btn" href="/api/ota/batches/${encodeURIComponent(id)}/export" target="_blank" rel="noopener">导出 CSV</a>` : ''}
       <button class="btn btn-primary" data-action="close-modal">关闭</button>`
   });
 }

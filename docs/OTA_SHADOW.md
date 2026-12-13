@@ -16,6 +16,7 @@ POST /api/ota/batches/{id}/resume
 POST /api/ota/batches/{id}/retry
 POST /api/ota/batches/{id}/rollback
 POST /api/ota/batches/{id}/gray
+GET  /api/ota/batches/{id}/export
 ```
 
 取消：
@@ -29,6 +30,7 @@ paused job 不能回执
 重试：failed job 创建新 pending job 并替换批次关联
 回滚：每车找最近 installed 版本，创建 pending job；无历史则跳过
 灰度：按 percent 保留 pending，其余置 paused；resume 可继续放量
+导出：vehicle_id/version/status/error/时间 CSV
 ```
 
 创建：

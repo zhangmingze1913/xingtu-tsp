@@ -1,7 +1,12 @@
 mod common;
 
-use axum::http::{Method, StatusCode};
+use axum::{
+    body::Body,
+    http::{header, Method, Request, StatusCode},
+};
+use http_body_util::BodyExt;
 use serde_json::json;
+use tower::ServiceExt;
 
 async fn create_vehicle(app: &axum::Router, token: &str, vin: &str, plate: &str) -> String {
     let (status, vehicle) = common::request(
@@ -215,6 +220,31 @@ async fn ota_batch_creates_jobs_for_all_vehicles() {
     )
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/ota/batches/{id}/export"))
+                .header(header::AUTHORIZATION, format!("Bearer {admin}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .starts_with("text/csv"));
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let csv = String::from_utf8(body.to_vec()).unwrap();
+    assert!(csv.contains("vehicle_id,firmware_version,status"));
+    assert!(csv.contains("2.0.0"));
+    assert!(csv.contains("cancelled"));
 
     let (status, _) = common::request(
         &app,

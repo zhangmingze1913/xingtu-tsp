@@ -2,7 +2,8 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{header, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 use serde::Deserialize;
@@ -306,4 +307,42 @@ pub async fn gray(
         "released": released,
         "paused": paused
     })))
+}
+
+pub async fn export(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Response, AppError> {
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    let rows = state.db.ota_batch_jobs(&id).await?;
+    let mut csv =
+        String::from("vehicle_id,firmware_version,status,error,created_at,completed_at\n");
+    for (vehicle_id, job) in rows {
+        let escape = |value: &str| format!("\"{}\"", value.replace('"', "\"\""));
+        csv.push_str(&format!(
+            "{},{},{},{},{},{}\n",
+            escape(&vehicle_id),
+            escape(&job.firmware_version),
+            escape(&job.status),
+            escape(job.error.as_deref().unwrap_or("")),
+            escape(&job.created_at),
+            escape(job.completed_at.as_deref().unwrap_or("")),
+        ));
+    }
+    Ok((
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("text/csv; charset=utf-8"),
+        )],
+        csv,
+    )
+        .into_response())
 }

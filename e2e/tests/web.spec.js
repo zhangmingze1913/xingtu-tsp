@@ -309,4 +309,5 @@ test('ota batch create and detail', async ({ page, request }) => {
   await page.click('tr[data-action="batch-detail"]:has-text("4.0.0")');
   await expect(page.locator('#modalRoot')).toContainText('OTA 批次 4.0.0');
   await expect(page.locator('#modalRoot tbody tr')).toHaveCount(2);
+  await expect(page.locator('#modalRoot a[href$="/export"]')).toBeVisible();
 });

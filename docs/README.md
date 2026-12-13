@@ -142,3 +142,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [认证 Cookie 与前端凭证](AUTH_COOKIES.md)
 
 - [变更记录](../CHANGELOG.md)
+
+- [1.0 规划与门槛](V1_0_PLAN.md)

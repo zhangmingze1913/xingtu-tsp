@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.3.8",
+    "version": "0.4.0",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
@@ -1290,6 +1290,29 @@
           },
           "400": {
             "description": "Invalid percent"
+          }
+        }
+      }
+    },
+    "/ota/batches/{id}/export": {
+      "get": {
+        "summary": "Export batch jobs as CSV",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       }
