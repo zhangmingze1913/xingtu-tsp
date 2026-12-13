@@ -1183,6 +1183,9 @@ async function openVehicleModal(id) {
       api(`/vehicles/${encodeURIComponent(id)}/ota`),
       api(`/vehicles/${encodeURIComponent(id)}/keys`)
     ]);
+    let activation = null;
+    try { activation = await api(`/vehicles/${encodeURIComponent(id)}/activation`); } catch { /* not issued yet */ }
+    const activationStatus = activation?.status || 'inactive';
     const meta = statusOf(vehicle);
     const stateInfo = vehicle.state || {};
     const commands = page.items.map((command) => {
@@ -1228,6 +1231,9 @@ async function openVehicleModal(id) {
           <div><span>终端状态</span><b>${vehicle.terminal ? (vehicle.terminal.status === 'online' ? '在线' : '离线') : '未绑定'}</b></div>
           <div><span>最后位置</span><b class="mono">${stateInfo.lat ? `${Number(stateInfo.lat).toFixed(5)}, ${Number(stateInfo.lon).toFixed(5)}` : '—'}</b></div>
           <div><span>最后上报</span><b>${fmtDate(stateInfo.updated_at)}</b></div>
+        </div>
+        <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">车辆激活 · ${escapeHtml(activationStatus)}
+          ${canWrite() && activationStatus !== 'active' ? `<button class="btn btn-sm" data-action="activation" data-id="${escapeAttr(vehicle.id)}">${icon('check')}激活</button>` : ''}
         </div>
         <div class="detail-section-title" style="display:flex;align-items:center;justify-content:space-between">数字钥匙
           ${canWrite() ? `<button class="btn btn-sm" data-action="add-key" data-id="${escapeAttr(vehicle.id)}">${icon('plus')}创建</button>` : ''}
@@ -1338,6 +1344,50 @@ async function saveOwnerTransfer(vehicleId, fromUserId) {
 
 
 
+
+
+async function openActivationModal(vehicleId) {
+  let activation = null;
+  try { activation = await api(`/vehicles/${encodeURIComponent(vehicleId)}/activation`); } catch { /* not issued */ }
+  if (activation?.status === 'active') {
+    toast('车辆已激活', `激活人：${activation.activated_by || '—'}`);
+    return;
+  }
+  openModal({
+    title: '车辆激活',
+    subtitle: '生成一次性激活码，或输入已有激活码',
+    body: `<form id="activationForm" class="form-grid">
+      <div class="form-field full"><label>激活码</label><input name="code" id="activationCode" placeholder="TSP-..." autocomplete="off"></div>
+      <p class="text-muted" style="font-size:10px">激活码只显示一次，24 小时内有效。</p>
+    </form>`,
+    footer: `<button class="btn" data-action="issue-activation" data-id="${escapeAttr(vehicleId)}">${icon('refresh')}生成激活码</button>
+      <button class="btn btn-primary" data-action="confirm-activation" data-id="${escapeAttr(vehicleId)}">${icon('check')}激活</button>`
+  });
+}
+
+async function issueActivation(vehicleId) {
+  try {
+    const result = await api(`/vehicles/${encodeURIComponent(vehicleId)}/activation`, { method: 'POST' });
+    const input = $('#activationCode');
+    if (input) input.value = result.code || '';
+    toast('激活码已生成', '只显示一次，请立即使用');
+  } catch (error) {
+    toast('生成激活码失败', error.message, 'error');
+  }
+}
+
+async function confirmActivation(vehicleId) {
+  const code = $('#activationCode')?.value?.trim();
+  if (!code) { toast('请输入激活码', '', 'error'); return; }
+  try {
+    await api(`/vehicles/${encodeURIComponent(vehicleId)}/activate`, { method: 'POST', body: { code } });
+    closeModal();
+    toast('车辆已激活');
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('激活失败', error.message, 'error');
+  }
+}
 
 function openKeyModal(vehicleId) {
   openModal({
@@ -2723,6 +2773,9 @@ async function handleAction(element, event) {
     case 'transfer-owner': openTransferOwnerModal(element.dataset.vehicleId, element.dataset.userId); break;
     case 'add-ota': openOtaModal(id); break;
     case 'add-key': openKeyModal(id); break;
+    case 'activation': openActivationModal(id); break;
+    case 'issue-activation': issueActivation(id); break;
+    case 'confirm-activation': confirmActivation(id); break;
     case 'save-key': saveKey(id); break;
     case 'key-done': closeModal(); openVehicleModal(id); break;
     case 'revoke-key': revokeVehicleKey(element.dataset.vehicleId, element.dataset.keyId); break;

@@ -71,6 +71,11 @@ test('vehicle create and detail', async ({ page }) => {
   await expect(page.locator('#modalRoot')).toContainText('设备影子');
   await expect(page.locator('#modalRoot')).toContainText('OTA 任务');
   await expect(page.locator('#modalRoot')).toContainText('车主与驾驶员');
+  await page.click('[data-action="activation"]');
+  await page.click('[data-action="issue-activation"]');
+  await expect(page.locator('#activationCode')).toHaveValue(/^TSP-/);
+  await page.click('[data-action="confirm-activation"]');
+  await expect(page.locator('#modalRoot')).toContainText('车辆激活 · active');
   await page.click('[data-action="add-ota"]');
   await page.fill('#otaForm [name="version"]', '1.0.0');
   await page.fill('#otaForm [name="url"]', 'https://example.com/fw.bin');
