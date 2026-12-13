@@ -61,6 +61,7 @@ pub mod dashboard;
 pub mod gb32960;
 pub mod geofences;
 pub mod jt809;
+pub mod key_nonces;
 pub mod orgs;
 pub mod ota;
 pub mod pii_vault;

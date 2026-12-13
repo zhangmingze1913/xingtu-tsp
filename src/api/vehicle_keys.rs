@@ -290,6 +290,15 @@ pub async fn key_command(
     {
         return Err(AppError::forbidden("vehicle key lacks command permission"));
     }
+    let nonce = headers
+        .get("x-vehicle-nonce")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| (8..=128).contains(&value.chars().count()))
+        .ok_or_else(|| AppError::bad_request("x-vehicle-nonce must be 8..=128 characters"))?;
+    if !state.db.use_key_nonce(&key.id, nonce).await? {
+        return Err(AppError::conflict("vehicle key nonce already used"));
+    }
     if state.config.command_mode == "disabled" {
         return Err(AppError::conflict("remote command channel is disabled"));
     }

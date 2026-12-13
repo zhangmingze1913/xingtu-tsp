@@ -651,6 +651,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Vehicle-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
           }
         ],
         "requestBody": {

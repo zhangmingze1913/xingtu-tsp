@@ -75,7 +75,28 @@ async fn digital_key_authorizes_only_granted_commands() {
     assert!(listed["items"][0].get("key").is_none());
     assert_eq!(listed["items"][0]["status"], "active");
 
-    let (status, command) = common::request_with_header(
+    let (status, command) = common::request_with_headers(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/key-commands"),
+        &[("x-vehicle-key", &key), ("x-vehicle-nonce", "nonce-lock-1")],
+        Some(json!({"command": "lock"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{command}");
+    assert_eq!(command["command"], "lock");
+
+    let (status, _) = common::request_with_headers(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/key-commands"),
+        &[("x-vehicle-key", &key), ("x-vehicle-nonce", "nonce-lock-1")],
+        Some(json!({"command": "lock"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    let (status, _) = common::request_with_header(
         &app,
         Method::POST,
         &format!("/api/vehicles/{id}/key-commands"),
@@ -84,15 +105,16 @@ async fn digital_key_authorizes_only_granted_commands() {
         Some(json!({"command": "lock"})),
     )
     .await;
-    assert_eq!(status, StatusCode::ACCEPTED, "{command}");
-    assert_eq!(command["command"], "lock");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 
-    let (status, _) = common::request_with_header(
+    let (status, _) = common::request_with_headers(
         &app,
         Method::POST,
         &format!("/api/vehicles/{id}/key-commands"),
-        "x-vehicle-key",
-        &key,
+        &[
+            ("x-vehicle-key", &key),
+            ("x-vehicle-nonce", "nonce-start-1"),
+        ],
         Some(json!({"command": "start"})),
     )
     .await;

@@ -163,18 +163,17 @@ pub async fn request_api_key(
     (status, value)
 }
 
-pub async fn request_with_header(
+pub async fn request_with_headers(
     app: &Router,
     method: Method,
     uri: &str,
-    name: &str,
-    value: &str,
+    headers: &[(&str, &str)],
     body: Option<Value>,
 ) -> (StatusCode, Value) {
-    let builder = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header(name, value);
+    let mut builder = Request::builder().method(method).uri(uri);
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
     let request = if let Some(body) = body {
         builder
             .header(header::CONTENT_TYPE, "application/json")
@@ -236,4 +235,15 @@ pub async fn request_text(
         .expect("body")
         .to_bytes();
     (status, String::from_utf8_lossy(&body).to_string())
+}
+
+pub async fn request_with_header(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    name: &str,
+    value: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    request_with_headers(app, method, uri, &[(name, value)], body).await
 }

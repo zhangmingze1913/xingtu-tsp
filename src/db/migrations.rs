@@ -242,6 +242,16 @@ impl Db {
         )
         .await?;
         self.apply_migration(
+            "0036_key_nonces",
+            "CREATE TABLE IF NOT EXISTS key_nonces (
+                 key_id VARCHAR(64) NOT NULL,
+                 nonce VARCHAR(128) NOT NULL,
+                 used_at VARCHAR(40) NOT NULL,
+                 PRIMARY KEY (key_id, nonce)
+             )",
+        )
+        .await?;
+        self.apply_migration(
             "0035_vehicle_owners",
             "CREATE TABLE IF NOT EXISTS vehicle_owners (
                  vehicle_id VARCHAR(64) NOT NULL,

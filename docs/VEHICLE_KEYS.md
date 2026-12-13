@@ -51,6 +51,7 @@ POST   /api/vehicles/{id}/key-commands         使用钥匙下发远控（无 JW
 ```http
 POST /api/vehicles/{id}/key-commands
 X-Vehicle-Key: VK-...
+X-Vehicle-Nonce: <8..128 chars, one-time>
 Content-Type: application/json
 
 {"command":"lock"}
@@ -81,6 +82,7 @@ SHA-256 存储，明文只返回一次
 有效期 valid_from..valid_until
 撤销 revoked_at
 命令必须在 permissions 内
+nonce 必填，同一 key+nonce 只能使用一次
 command_mode=disabled -> 409
 ```
 
