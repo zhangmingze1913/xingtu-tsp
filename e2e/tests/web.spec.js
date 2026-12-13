@@ -317,3 +317,36 @@ test('ota batch create and detail', async ({ page, request }) => {
   await page.click('[data-action="batch-approve"]');
   await expect(page.locator('#modalRoot')).toContainText('审批：approved');
 });
+
+test('admin org context scopes the vehicle list', async ({ page, request }) => {
+  const token = await apiToken(request);
+  const tail = suffix();
+  const headers = { Authorization: `Bearer ${token}` };
+  const plates = { 'Org-A': `ORGA${tail.slice(-4)}`, 'Org-B': `ORGB${tail.slice(-4)}` };
+  let index = 0;
+  for (const [org, plate] of Object.entries(plates)) {
+    const response = await request.post('/api/vehicles', {
+      headers,
+      data: {
+        vin: `LSVAA2A41NX${String(Number(tail) + index).padStart(6, '0')}`,
+        plate_no: plate,
+        model: 'ORG-E2E',
+        driver_name: 'Org',
+        driver_phone: '13800138021',
+        org_name: org
+      }
+    });
+    expect(response.ok()).toBeTruthy();
+    index += 1;
+  }
+  await uiLogin(page);
+  page.once('dialog', (dialog) => dialog.accept('Org-B'));
+  await page.click('#orgContextBtn');
+  await page.click('[data-view="vehicles"]');
+  await page.fill('#vehicleSearch', plates['Org-B']);
+  await page.waitForTimeout(500);
+  await expect(page.locator('tbody')).toContainText(plates['Org-B']);
+  await page.fill('#vehicleSearch', plates['Org-A']);
+  await page.waitForTimeout(500);
+  await expect(page.locator('tbody')).not.toContainText(plates['Org-A']);
+});

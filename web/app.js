@@ -70,6 +70,7 @@ const VIEW_META = {
 const state = {
   token: '',
   user: JSON.parse(localStorage.getItem('tsp_user') || 'null'),
+  orgContext: localStorage.getItem('tsp_org_context') || '',
   view: 'dashboard',
   dashboard: null,
   vehicles: [],
@@ -226,6 +227,7 @@ function toast(title, message = '', type = 'success') {
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  if (state.orgContext && state.user?.role === 'admin') headers['X-Org-Context'] = state.orgContext;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   const method = (options.method || 'GET').toUpperCase();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
@@ -316,6 +318,22 @@ function applyUser() {
   ['#topRole', '#sideRole'].forEach((selector) => { const el = $(selector); if (el) el.textContent = roleLabel(state.user.role); });
   const username = $('#menuUsername'); if (username) username.textContent = state.user.username;
   $('#navIam')?.classList.toggle('hidden', state.user.role !== 'admin');
+  $('#orgContextBtn')?.classList.toggle('hidden', state.user.role !== 'admin');
+  const orgLabel = $('#orgContextLabel');
+  if (orgLabel) orgLabel.textContent = state.orgContext || '全部组织';
+}
+
+
+function switchOrgContext() {
+  const value = prompt('输入组织名（留空表示全部组织）', state.orgContext);
+  if (value === null) return;
+  state.orgContext = value.trim();
+  if (state.orgContext) localStorage.setItem('tsp_org_context', state.orgContext);
+  else localStorage.removeItem('tsp_org_context');
+  const label = $('#orgContextLabel');
+  if (label) label.textContent = state.orgContext || '全部组织';
+  toast('组织上下文已切换', state.orgContext || '全部组织');
+  navigate(state.view);
 }
 
 async function login(event) {
@@ -2955,6 +2973,7 @@ async function handleAction(element, event) {
     case 'batch-reject': runBatchAction(id, 'reject'); break;
     case 'batch-gray-model': grayBatch(id, 'model'); break;
     case 'batch-gray-percent': grayBatch(id, 'percent'); break;
+    case 'switch-org': switchOrgContext(); break;
     case 'bind-owner': openBindOwnerModal(id); break;
     case 'save-owner': saveVehicleOwner(id); break;
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;

@@ -114,3 +114,20 @@ admin_cannot_delete_self
 未实现 IAM 策略/角色继承
 未实现管理员组织切换
 ```
+
+
+## 管理员组织上下文
+
+```http
+X-Org-Context: Org-B
+```
+
+规则：
+
+```text
+仅 admin 生效；非 admin 忽略
+设置后车辆/告警/分析等 org_filter 限定该组织
+留空恢复“全部组织”
+前端把选择保存在 localStorage（非敏感）
+不改 JWT/refresh，刷新页面后仍生效
+```

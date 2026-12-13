@@ -32,6 +32,7 @@ pub struct AuthUser {
     pub username: String,
     pub role: String,
     pub org_name: String,
+    pub org_context: Option<String>,
     pub jti: String,
 }
 
@@ -63,7 +64,9 @@ impl AuthUser {
     /// Empty org means "all organizations" for administrators; non-admin
     /// accounts without an org see no vehicle rows.
     pub fn org_filter(&self) -> &str {
-        if self.is_admin() {
+        if let Some(context) = &self.org_context {
+            context
+        } else if self.is_admin() {
             "*"
         } else {
             &self.org_name
@@ -117,6 +120,7 @@ impl FromRequestParts<AppState> for AuthUser {
                     username: key.name.clone(),
                     role: key.role.clone(),
                     org_name: key.org_name.clone(),
+                    org_context: None,
                     jti: format!("api-key:{}", key.name),
                 });
             }
@@ -150,6 +154,7 @@ impl FromRequestParts<AppState> for AuthUser {
                     username: key.name,
                     role: key.role,
                     org_name: key.org_name,
+                    org_context: None,
                     jti: format!("api-key:{}", key.prefix),
                 });
             }
@@ -177,11 +182,24 @@ impl FromRequestParts<AppState> for AuthUser {
         {
             return Err(AppError::unauthorized("用户凭证已失效"));
         }
+        let role = claims.role;
+        let org_context = if role == "admin" {
+            parts
+                .headers
+                .get("x-org-context")
+                .and_then(|value| value.to_str().ok())
+                .map(str::trim)
+                .filter(|value| !value.is_empty() && value.len() <= 128)
+                .map(str::to_string)
+        } else {
+            None
+        };
         Ok(AuthUser {
             id: claims.sub,
             username: claims.username,
-            role: claims.role,
+            role,
             org_name: claims.org_name,
+            org_context,
             jti: claims.jti,
         })
     }

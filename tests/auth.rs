@@ -232,3 +232,46 @@ async fn auth_cookies_are_httponly_and_refresh_without_body_token() {
         .unwrap();
     assert_eq!(allowed.status(), StatusCode::CREATED);
 }
+
+#[tokio::test]
+async fn admin_org_context_scopes_vehicle_lists() {
+    let (app, _state) = setup().await;
+    let admin = common::login(&app).await;
+    for (vin, plate, org) in [
+        ("LSVAA2A41NXORG001", "ORG0001", "Org-A"),
+        ("LSVAA2A41NXORG002", "ORG0002", "Org-B"),
+    ] {
+        let (status, body) = request(
+            &app,
+            Method::POST,
+            "/api/vehicles",
+            Some(&admin),
+            Some(json!({
+                "vin": vin,
+                "plate_no": plate,
+                "model": "ORG-TEST",
+                "driver_name": "Org",
+                "driver_phone": "13800138020",
+                "org_name": org
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+    let authorization = format!("Bearer {admin}");
+    let (status, body) = common::request_with_headers(
+        &app,
+        Method::GET,
+        "/api/vehicles?page_size=100",
+        &[
+            ("authorization", &authorization),
+            ("x-org-context", "Org-B"),
+        ],
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let items = body["items"].as_array().unwrap();
+    assert!(!items.is_empty());
+    assert!(items.iter().all(|item| item["org_name"] == "Org-B"));
+}

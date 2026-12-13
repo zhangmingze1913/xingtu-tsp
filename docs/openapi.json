@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.4.3",
+    "version": "0.4.4",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
@@ -78,6 +78,17 @@
             "type": "integer"
           }
         }
+      }
+    },
+    "parameters": {
+      "OrgContext": {
+        "name": "X-Org-Context",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Admin-only organization context; ignored for non-admin."
       }
     }
   },

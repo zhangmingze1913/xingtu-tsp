@@ -519,6 +519,7 @@ mod tests {
             username: "admin".to_string(),
             role: "admin".to_string(),
             org_name: "".to_string(),
+            org_context: None,
             jti: "j".to_string(),
         };
         assert_eq!(
@@ -532,6 +533,7 @@ mod tests {
             username: "op".to_string(),
             role: "operator".to_string(),
             org_name: "Org-A".to_string(),
+            org_context: None,
             jti: "j".to_string(),
         };
         assert_eq!(
@@ -545,6 +547,7 @@ mod tests {
             username: "viewer".to_string(),
             role: "viewer".to_string(),
             org_name: "".to_string(),
+            org_context: None,
             jti: "j".to_string(),
         };
         assert!(scoped_history_org(&unbound, None).is_err());

@@ -208,7 +208,10 @@
         <div class="live-status" id="liveStatus"><i></i><span>实时连接</span></div>
         <div class="clock"><strong id="clockTime">20:00:00</strong><span id="clockDate">11月15日 周日</span></div>
         <div class="user-menu-wrap">
-          <button class="topbar-user" id="userMenuBtn">
+          <button class="topbar-user hidden" id="orgContextBtn" data-action="switch-org" title="切换组织上下文">
+          <span><strong id="orgContextLabel">全部组织</strong><em>组织上下文</em></span>
+        </button>
+        <button class="topbar-user" id="userMenuBtn">
             <span class="avatar" id="topAvatar">张</span>
             <span><strong id="topName">张伟</strong><em id="topRole">平台管理员</em></span>
             <svg class="icon"><use href="#i-down"></use></svg>
