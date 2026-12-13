@@ -1,6 +1,6 @@
 [package]
 name = "xingtu-tsp"
-version = "0.3.7"
+version = "0.3.8"
 edition = "2021"
 rust-version = "1.100"
 description = "星途车联 - 车联网 TSP 运营平台（Rust/Axum/SQLx）"

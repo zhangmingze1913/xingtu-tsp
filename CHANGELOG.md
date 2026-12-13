@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.8 - 2026-12-13
+
+- OTA 批次 Web 页面：多车创建、详情、暂停/恢复/取消/重试/回滚
+- 新增 OTA 批次创建/详情 E2E
+
 ## 0.3.7 - 2026-12-13
 
 - OTA 批次灰度：按 percent 放行 pending，其余 paused，可后续 resume

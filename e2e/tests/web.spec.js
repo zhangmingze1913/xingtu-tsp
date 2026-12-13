@@ -275,3 +275,38 @@ test('session survives page reload via refresh cookie', async ({ page }) => {
   await expect(page.locator('#appView')).not.toHaveClass(/hidden/);
   await expect(page.locator('#loginView')).toBeHidden();
 });
+
+test('ota batch create and detail', async ({ page, request }) => {
+  const token = await apiToken(request);
+  const tail = suffix();
+  const plates = [`OTA${tail.slice(-3)}0`, `OTA${tail.slice(-3)}1`];
+  const headers = { Authorization: `Bearer ${token}` };
+  for (let index = 0; index < 2; index += 1) {
+    const response = await request.post('/api/vehicles', {
+      headers,
+      data: {
+        vin: `LSVAA2A41NX${String(Number(tail) + index).padStart(6, '0')}`,
+        plate_no: plates[index],
+        model: 'OTA-BATCH',
+        driver_name: 'Batch',
+        driver_phone: '13800138017',
+        org_name: 'Org-E2E'
+      }
+    });
+    expect(response.ok()).toBeTruthy();
+  }
+  await uiLogin(page);
+  await page.click('[data-view="ota"]');
+  await page.waitForSelector('[data-action="add-ota-batch"]');
+  await page.click('[data-action="add-ota-batch"]');
+  await page.locator('#batchForm label', { hasText: plates[0] }).locator('input[name="vehicles"]').check();
+  await page.locator('#batchForm label', { hasText: plates[1] }).locator('input[name="vehicles"]').check();
+  await page.fill('#batchForm [name="version"]', '4.0.0');
+  await page.fill('#batchForm [name="url"]', 'https://example.com/ota.bin');
+  await page.fill('#batchForm [name="sha256"]', 'a'.repeat(64));
+  await page.click('[data-action="save-ota-batch"]');
+  await expect(page.locator('tbody')).toContainText('4.0.0');
+  await page.click('tr[data-action="batch-detail"]:has-text("4.0.0")');
+  await expect(page.locator('#modalRoot')).toContainText('OTA 批次 4.0.0');
+  await expect(page.locator('#modalRoot tbody tr')).toHaveCount(2);
+});

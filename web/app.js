@@ -63,6 +63,7 @@ const VIEW_META = {
   commands: ['指令中心', '指令中心'],
   terminals: ['终端管理', '终端管理'],
   media: ['媒体播放', 'JT/T 1078 媒体'],
+  ota: ['OTA 批次', '多车升级'],
   iam: ['用户管理', 'IAM 用户']
 };
 
@@ -77,6 +78,7 @@ const state = {
   alerts: null,
   commands: null,
   terminals: [],
+  otaBatches: [],
   iamUsers: [],
   selectedVehicleId: null,
   selectedVehicle: null,
@@ -416,6 +418,7 @@ async function navigate(view, options = {}) {
     else if (view === 'commands') await loadCommands();
     else if (view === 'terminals') await loadTerminals();
     else if (view === 'media') await loadMedia();
+    else if (view === 'ota') await loadOtaBatches();
     else if (view === 'iam') await loadIam();
   } catch (error) {
     if ($('#appView').classList.contains('hidden')) return;
@@ -2658,6 +2661,117 @@ function closeSidebar() {
 }
 
 
+
+/* ------------------------------------------------------------------- OTA batches */
+
+async function loadOtaBatches() {
+  const data = await api('/ota/batches');
+  state.otaBatches = data.items || [];
+  renderOtaBatches();
+}
+
+function renderOtaBatches() {
+  const rows = state.otaBatches.map((batch) => `
+    <tr class="clickable" data-action="batch-detail" data-id="${escapeAttr(batch.id)}">
+      <td><strong>${escapeHtml(batch.firmware_version)}</strong><div class="text-muted" style="font-size:9px">${escapeHtml(batch.id)}</div></td>
+      <td>${escapeHtml(batch.org_name || '—')}</td>
+      <td>${escapeHtml(batch.created_by)}</td>
+      <td class="text-muted">${fmtDate(batch.created_at)}</td>
+      <td style="text-align:right"><button class="icon-btn" data-action="batch-detail" data-id="${escapeAttr(batch.id)}">${icon('chevron')}</button></td>
+    </tr>`).join('');
+  $('#view').innerHTML = `
+    <div class="page-head">
+      <div class="page-head-copy"><h2>OTA 批次</h2><p>多车固件升级、灰度、暂停与回滚</p></div>
+      <div class="page-head-actions">
+        ${canWrite() ? `<button class="btn btn-primary" data-action="add-ota-batch">${icon('plus')}创建批次</button>` : ''}
+        <button class="btn" data-action="refresh">${icon('refresh')}刷新</button>
+      </div>
+    </div>
+    <div class="panel"><div class="table-wrap"><table class="table">
+      <thead><tr><th>版本</th><th>组织</th><th>创建人</th><th>创建时间</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5" class="text-muted">暂无 OTA 批次</td></tr>'}</tbody>
+    </table></div></div>`;
+}
+
+async function openCreateBatchModal() {
+  let vehicles = [];
+  try {
+    vehicles = (await api('/vehicles?page=1&page_size=100')).items || [];
+  } catch (error) {
+    toast('加载车辆失败', error.message, 'error');
+    return;
+  }
+  const options = vehicles.map((vehicle) => `
+    <label style="display:flex;gap:6px;align-items:center;font-size:10px;padding:2px 0">
+      <input type="checkbox" name="vehicles" value="${escapeAttr(vehicle.id)}">
+      ${escapeHtml(vehicle.plate_no)} · ${escapeHtml(vehicle.model)}
+    </label>`).join('');
+  openModal({
+    title: '创建 OTA 批次',
+    subtitle: '同一批次必须同组织，最多 100 辆车',
+    size: 'modal-lg',
+    body: `<form id="batchForm" class="form-grid">
+      <div class="form-field"><label>版本 <em>*</em></label><input name="version" maxlength="64" required></div>
+      <div class="form-field"><label>下载 URL <em>*</em></label><input name="url" maxlength="512" required></div>
+      <div class="form-field full"><label>SHA-256 <em>*</em></label><input name="sha256" minlength="64" maxlength="64" required></div>
+      <div class="form-field full"><label>车辆 <em>*</em></label><div style="max-height:220px;overflow:auto">${options || '<span class="text-muted">暂无可选车辆</span>'}</div></div>
+    </form>`,
+    footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-ota-batch" ${vehicles.length ? '' : 'disabled'}>${icon('check')}创建批次</button>`
+  });
+}
+
+async function saveOtaBatch() {
+  const form = $('#batchForm');
+  if (!form?.reportValidity()) return;
+  const vehicleIds = Array.from(form.querySelectorAll('input[name="vehicles"]:checked')).map((item) => item.value);
+  if (!vehicleIds.length) { toast('请选择车辆', '', 'error'); return; }
+  const data = Object.fromEntries(new FormData(form).entries());
+  delete data.vehicles;
+  data.vehicle_ids = vehicleIds;
+  try {
+    await api('/ota/batches', { method: 'POST', body: data });
+    closeModal();
+    toast('批次已创建', `${vehicleIds.length} 辆车`);
+    await loadOtaBatches();
+  } catch (error) {
+    toast('创建批次失败', error.message, 'error');
+  }
+}
+
+async function openBatchDetail(id) {
+  let data;
+  try { data = await api(`/ota/batches/${encodeURIComponent(id)}`); } catch (error) { toast('加载批次失败', error.message, 'error'); return; }
+  const items = (data.items || []).map((item) => {
+    const job = item.job || {};
+    return `<tr><td class="mono">${escapeHtml(String(item.vehicle_id).slice(0, 12))}</td><td>${escapeHtml(job.firmware_version || '—')}</td><td><span class="badge badge-info">${escapeHtml(job.status || '—')}</span></td><td class="text-muted">${escapeHtml(job.error || '')}</td></tr>`;
+  }).join('');
+  openModal({
+    title: `OTA 批次 ${data.batch.firmware_version}`,
+    subtitle: `${data.batch.created_by} · ${fmtDate(data.batch.created_at)}`,
+    size: 'modal-lg',
+    body: `<div class="table-wrap"><table class="table">
+      <thead><tr><th>车辆</th><th>版本</th><th>状态</th><th>错误</th></tr></thead>
+      <tbody>${items || '<tr><td colspan="4" class="text-muted">暂无任务</td></tr>'}</tbody>
+    </table></div>`,
+    footer: `${canWrite() ? `<button class="btn" data-action="batch-pause" data-id="${escapeAttr(id)}">暂停</button>
+      <button class="btn" data-action="batch-resume" data-id="${escapeAttr(id)}">恢复</button>
+      <button class="btn" data-action="batch-retry" data-id="${escapeAttr(id)}">重试失败</button>
+      <button class="btn" data-action="batch-rollback" data-id="${escapeAttr(id)}">回滚</button>
+      <button class="btn btn-danger" data-action="batch-cancel" data-id="${escapeAttr(id)}">取消</button>` : ''}
+      <button class="btn btn-primary" data-action="close-modal">关闭</button>`
+  });
+}
+
+async function runBatchAction(id, action) {
+  try {
+    const result = await api(`/ota/batches/${encodeURIComponent(id)}/${action}`, { method: 'POST' });
+    toast('操作完成', JSON.stringify(result));
+    await openBatchDetail(id);
+  } catch (error) {
+    toast('操作失败', error.message, 'error');
+  }
+}
+
 /* ------------------------------------------------------------------- IAM */
 
 async function loadIam() {
@@ -2764,6 +2878,14 @@ async function handleAction(element, event) {
     case 'refresh': refreshCurrent(); break;
     case 'add-vehicle': openAddVehicleModal(); break;
     case 'add-user': openAddUserModal(); break;
+    case 'add-ota-batch': openCreateBatchModal(); break;
+    case 'save-ota-batch': saveOtaBatch(); break;
+    case 'batch-detail': openBatchDetail(id); break;
+    case 'batch-pause': runBatchAction(id, 'pause'); break;
+    case 'batch-resume': runBatchAction(id, 'resume'); break;
+    case 'batch-retry': runBatchAction(id, 'retry'); break;
+    case 'batch-rollback': runBatchAction(id, 'rollback'); break;
+    case 'batch-cancel': runBatchAction(id, 'cancel'); break;
     case 'bind-owner': openBindOwnerModal(id); break;
     case 'save-owner': saveVehicleOwner(id); break;
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;

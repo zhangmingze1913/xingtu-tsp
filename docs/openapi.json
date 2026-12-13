@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.3.7",
+    "version": "0.3.8",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
