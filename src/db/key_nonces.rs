@@ -22,4 +22,31 @@ impl Db {
             .await?;
         Ok(result.rows_affected() > 0)
     }
+
+    pub async fn prune_key_nonces_before(&self, cutoff: &str) -> AppResult<u64> {
+        let result = self
+            .query("DELETE FROM key_nonces WHERE used_at < ?1")
+            .bind(cutoff)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn nonce_is_one_time_and_prunable() {
+        let db = Db::in_memory().await.expect("db");
+        assert!(db.use_key_nonce("key", "nonce-1").await.unwrap());
+        assert!(!db.use_key_nonce("key", "nonce-1").await.unwrap());
+        assert_eq!(
+            db.prune_key_nonces_before("2999-01-01T00:00:00Z")
+                .await
+                .unwrap(),
+            1
+        );
+    }
 }

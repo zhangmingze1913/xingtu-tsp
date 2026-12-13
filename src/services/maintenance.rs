@@ -465,6 +465,12 @@ pub(crate) fn spawn_retention_sweeper(state: AppState) {
                 Ok(_) => {}
                 Err(error) => tracing::warn!(%error, "telemetry retention failed"),
             }
+            let nonce_cutoff = crate::util::iso_from_now_minutes(-24 * 60);
+            match state.db.prune_key_nonces_before(&nonce_cutoff).await {
+                Ok(rows) if rows > 0 => tracing::info!(rows, "pruned old key nonces"),
+                Ok(_) => {}
+                Err(error) => tracing::warn!(%error, "key nonce retention failed"),
+            }
             match state.db.prune_audit_before(&audit_cutoff).await {
                 Ok(rows) if rows > 0 => tracing::info!(rows, "pruned old audit logs"),
                 Ok(_) => {}
