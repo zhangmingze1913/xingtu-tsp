@@ -241,6 +241,14 @@ impl Db {
             "ALTER TABLE webhook_deliveries ADD COLUMN replayed_at VARCHAR(40) NULL",
         )
         .await?;
+        let audit_index = if self.is_mysql() {
+            "CREATE INDEX idx_audit_activation ON audit_logs(action, target, created_at)"
+        } else {
+            "CREATE INDEX IF NOT EXISTS idx_audit_activation
+             ON audit_logs(action, target, created_at)"
+        };
+        self.apply_migration("0037_audit_activation_index", audit_index)
+            .await?;
         self.apply_migration(
             "0036_key_nonces",
             "CREATE TABLE IF NOT EXISTS key_nonces (
