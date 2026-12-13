@@ -275,7 +275,8 @@ pub async fn rollback(
 
 #[derive(Debug, serde::Deserialize)]
 pub struct GrayRequest {
-    pub percent: u8,
+    pub percent: Option<u8>,
+    pub model: Option<String>,
 }
 
 pub async fn gray(
@@ -293,10 +294,22 @@ pub async fn gray(
     if !user.can_access_org(&batch.org_name) {
         return Err(AppError::not_found("batch not found"));
     }
-    if payload.percent == 0 {
-        return Err(AppError::bad_request("percent must be 1..=100"));
-    }
-    let (released, paused) = state.db.gray_ota_batch_jobs(&id, payload.percent).await?;
+    let model = payload
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let (released, paused, mode) = if let Some(model) = model {
+        let (released, paused) = state.db.gray_ota_batch_jobs_by_model(&id, model).await?;
+        (released, paused, json!({"model": model}))
+    } else {
+        let percent = payload
+            .percent
+            .filter(|value| (1..=100).contains(value))
+            .ok_or_else(|| AppError::bad_request("percent must be 1..=100 or model is required"))?;
+        let (released, paused) = state.db.gray_ota_batch_jobs(&id, percent).await?;
+        (released, paused, json!({"percent": percent}))
+    };
     state
         .db
         .audit(
@@ -304,15 +317,12 @@ pub async fn gray(
             Some(&user.username),
             "ota.batch.gray",
             &id,
-            &format!(
-                "percent={};released={released};paused={paused}",
-                payload.percent
-            ),
+            &format!("{mode};released={released};paused={paused}"),
         )
         .await?;
     Ok(Json(json!({
         "id": id,
-        "percent": payload.percent,
+        "mode": mode,
         "released": released,
         "paused": paused
     })))

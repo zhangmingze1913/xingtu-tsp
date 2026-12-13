@@ -2801,11 +2801,30 @@ async function openBatchDetail(id) {
       ${canWrite() ? `<button class="btn" data-action="batch-pause" data-id="${escapeAttr(id)}">暂停</button>
       <button class="btn" data-action="batch-resume" data-id="${escapeAttr(id)}">恢复</button>
       <button class="btn" data-action="batch-retry" data-id="${escapeAttr(id)}">重试失败</button>
+      <button class="btn" data-action="batch-gray-model" data-id="${escapeAttr(id)}">按车型灰度</button>
+      <button class="btn" data-action="batch-gray-percent" data-id="${escapeAttr(id)}">按百分比灰度</button>
       <button class="btn" data-action="batch-rollback" data-id="${escapeAttr(id)}">回滚</button>
       <button class="btn btn-danger" data-action="batch-cancel" data-id="${escapeAttr(id)}">取消</button>` : ''}
       ${canWrite() ? `<a class="btn" href="/api/ota/batches/${encodeURIComponent(id)}/export" target="_blank" rel="noopener">导出 CSV</a>` : ''}
       <button class="btn btn-primary" data-action="close-modal">关闭</button>`
   });
+}
+
+
+async function grayBatch(id, mode) {
+  const promptText = mode === 'model' ? '输入要放行的车型' : '输入放行百分比 1-100';
+  const value = prompt(promptText);
+  if (!value) return;
+  try {
+    const result = await api(`/ota/batches/${encodeURIComponent(id)}/gray`, {
+      method: 'POST',
+      body: mode === 'model' ? { model: value } : { percent: Number(value) }
+    });
+    toast('灰度已更新', `放行 ${result.released}，暂停 ${result.paused}`);
+    await openBatchDetail(id);
+  } catch (error) {
+    toast('灰度失败', error.message, 'error');
+  }
 }
 
 async function runBatchAction(id, action) {
@@ -2934,6 +2953,8 @@ async function handleAction(element, event) {
     case 'batch-cancel': runBatchAction(id, 'cancel'); break;
     case 'batch-approve': runBatchAction(id, 'approve'); break;
     case 'batch-reject': runBatchAction(id, 'reject'); break;
+    case 'batch-gray-model': grayBatch(id, 'model'); break;
+    case 'batch-gray-percent': grayBatch(id, 'percent'); break;
     case 'bind-owner': openBindOwnerModal(id); break;
     case 'save-owner': saveVehicleOwner(id); break;
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;

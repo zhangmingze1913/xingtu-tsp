@@ -282,6 +282,49 @@ impl Db {
         Ok(true)
     }
 
+    /// Release only jobs whose vehicle model matches, pause the rest.
+    pub async fn gray_ota_batch_jobs_by_model(
+        &self,
+        batch_id: &str,
+        model: &str,
+    ) -> AppResult<(u64, u64)> {
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        let rows = self
+            .query(
+                "SELECT j.id, v.model
+                 FROM ota_batch_items i
+                 JOIN ota_jobs j ON j.id = i.job_id
+                 JOIN vehicles v ON v.id = j.vehicle_id
+                 WHERE i.batch_id = ?1 AND j.status = 'pending'
+                 ORDER BY i.vehicle_id",
+            )
+            .bind(batch_id)
+            .fetch_all(&mut tx)
+            .await?;
+        let mut released = 0u64;
+        let mut paused = 0u64;
+        for row in &rows {
+            let job_id: String = row.get(0);
+            let vehicle_model: String = row.get(1);
+            if vehicle_model == model {
+                released += 1;
+                continue;
+            }
+            self.query(
+                "UPDATE ota_jobs SET status = 'paused', updated_at = ?2
+                 WHERE id = ?1 AND status = 'pending'",
+            )
+            .bind(&job_id)
+            .bind(&now)
+            .execute(&mut tx)
+            .await?;
+            paused += 1;
+        }
+        tx.commit().await?;
+        Ok((released, paused))
+    }
+
     pub async fn cancel_ota_batch_jobs(&self, batch_id: &str) -> AppResult<u64> {
         let now = now_iso();
         let result = self

@@ -31,7 +31,7 @@ paused job 不能回执
 取消覆盖 pending/paused/downloading
 重试：failed job 创建新 pending job 并替换批次关联
 回滚：每车找最近 installed 版本，创建 pending job；无历史则跳过
-灰度：按 percent 保留 pending，其余置 paused；resume 可继续放量
+灰度：按 percent 或车型 model 保留 pending，其余置 paused；resume 可继续放量
 导出：vehicle_id/version/status/error/时间 CSV
 审批：require_approval=true 时批次 pending、任务 paused；管理员 approve -> pending，reject -> cancelled
 ```

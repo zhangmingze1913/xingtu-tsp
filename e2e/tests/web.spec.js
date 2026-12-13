@@ -259,6 +259,8 @@ test('owner transfer through UI', async ({ page, request }) => {
 
   await uiLogin(page);
   await page.click('[data-view="vehicles"]');
+  await page.fill('#vehicleSearch', plate);
+  await page.waitForTimeout(500);
   await page.click(`tr[data-action="vehicle-detail"]:has-text("${plate}")`);
   await expect(page.locator('#modalRoot')).toContainText('车主与驾驶员');
   await page.click('[data-action="transfer-owner"]');

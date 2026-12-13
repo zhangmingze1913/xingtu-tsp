@@ -528,3 +528,77 @@ async fn batch_requires_admin_approval_when_requested() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
 }
+
+#[tokio::test]
+async fn gray_can_release_one_vehicle_model_group() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let mut ids = Vec::new();
+    for (index, model) in ["MODEL-A", "MODEL-B"].iter().enumerate() {
+        let (status, vehicle) = common::request(
+            &app,
+            Method::POST,
+            "/api/vehicles",
+            Some(&admin),
+            Some(json!({
+                "vin": format!("LSVAA2A41NXMODEL{index}"),
+                "plate_no": format!("MODEL00{index}"),
+                "model": model,
+                "driver_name": "Group",
+                "driver_phone": "13800138019",
+                "org_name": "Org-A"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{vehicle}");
+        ids.push(vehicle["id"].as_str().unwrap().to_string());
+    }
+    let (status, batch) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(json!({
+            "vehicle_ids": ids,
+            "version": "6.0.0",
+            "url": "https://example.com/model.bin",
+            "sha256": "3".repeat(64)
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{batch}");
+    let id = batch["batch"]["id"].as_str().unwrap();
+    let (status, gray) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/gray"),
+        Some(&admin),
+        Some(json!({"model": "MODEL-A"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{gray}");
+    assert_eq!(gray["released"], 1);
+    assert_eq!(gray["paused"], 1);
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let statuses: Vec<&str> = detail["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["job"]["status"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        statuses.iter().filter(|value| **value == "pending").count(),
+        1
+    );
+    assert_eq!(
+        statuses.iter().filter(|value| **value == "paused").count(),
+        1
+    );
+}
