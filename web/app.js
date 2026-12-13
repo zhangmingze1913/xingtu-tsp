@@ -2674,6 +2674,7 @@ function renderOtaBatches() {
   const rows = state.otaBatches.map((batch) => `
     <tr class="clickable" data-action="batch-detail" data-id="${escapeAttr(batch.id)}">
       <td><strong>${escapeHtml(batch.firmware_version)}</strong><div class="text-muted" style="font-size:9px">${escapeHtml(batch.id)}</div></td>
+      <td><span class="badge badge-info">${escapeHtml(batch.approval_status || 'approved')}</span></td>
       <td>${escapeHtml(batch.org_name || '—')}</td>
       <td>${escapeHtml(batch.created_by)}</td>
       <td class="text-muted">${fmtDate(batch.created_at)}</td>
@@ -2688,8 +2689,8 @@ function renderOtaBatches() {
       </div>
     </div>
     <div class="panel"><div class="table-wrap"><table class="table">
-      <thead><tr><th>版本</th><th>组织</th><th>创建人</th><th>创建时间</th><th></th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="5" class="text-muted">暂无 OTA 批次</td></tr>'}</tbody>
+      <thead><tr><th>版本</th><th>审批</th><th>组织</th><th>创建人</th><th>创建时间</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="6" class="text-muted">暂无 OTA 批次</td></tr>'}</tbody>
     </table></div></div>`;
 }
 
@@ -2715,6 +2716,7 @@ async function openCreateBatchModal() {
       <div class="form-field"><label>下载 URL <em>*</em></label><input name="url" maxlength="512" required></div>
       <div class="form-field full"><label>SHA-256 <em>*</em></label><input name="sha256" minlength="64" maxlength="64" required></div>
       <div class="form-field full"><label>车辆 <em>*</em></label><div style="max-height:220px;overflow:auto">${options || '<span class="text-muted">暂无可选车辆</span>'}</div></div>
+      <div class="form-field full"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="require_approval"> 需要管理员审批（创建后任务暂停）</label></div>
     </form>`,
     footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="save-ota-batch" ${vehicles.length ? '' : 'disabled'}>${icon('check')}创建批次</button>`
   });
@@ -2727,6 +2729,7 @@ async function saveOtaBatch() {
   if (!vehicleIds.length) { toast('请选择车辆', '', 'error'); return; }
   const data = Object.fromEntries(new FormData(form).entries());
   delete data.vehicles;
+  data.require_approval = form.querySelector('[name="require_approval"]').checked;
   data.vehicle_ids = vehicleIds;
   try {
     await api('/ota/batches', { method: 'POST', body: data });
@@ -2747,13 +2750,16 @@ async function openBatchDetail(id) {
   }).join('');
   openModal({
     title: `OTA 批次 ${data.batch.firmware_version}`,
-    subtitle: `${data.batch.created_by} · ${fmtDate(data.batch.created_at)}`,
+    subtitle: `${data.batch.created_by} · ${fmtDate(data.batch.created_at)} · 审批：${data.batch.approval_status}`,
     size: 'modal-lg',
     body: `<div class="table-wrap"><table class="table">
       <thead><tr><th>车辆</th><th>版本</th><th>状态</th><th>错误</th></tr></thead>
       <tbody>${items || '<tr><td colspan="4" class="text-muted">暂无任务</td></tr>'}</tbody>
     </table></div>`,
-    footer: `${canWrite() ? `<button class="btn" data-action="batch-pause" data-id="${escapeAttr(id)}">暂停</button>
+    footer: `${data.batch.approval_status === 'pending' && state.user?.role === 'admin' ? `
+      <button class="btn btn-primary" data-action="batch-approve" data-id="${escapeAttr(id)}">批准</button>
+      <button class="btn btn-danger" data-action="batch-reject" data-id="${escapeAttr(id)}">拒绝</button>` : ''}
+      ${canWrite() ? `<button class="btn" data-action="batch-pause" data-id="${escapeAttr(id)}">暂停</button>
       <button class="btn" data-action="batch-resume" data-id="${escapeAttr(id)}">恢复</button>
       <button class="btn" data-action="batch-retry" data-id="${escapeAttr(id)}">重试失败</button>
       <button class="btn" data-action="batch-rollback" data-id="${escapeAttr(id)}">回滚</button>
@@ -2887,6 +2893,8 @@ async function handleAction(element, event) {
     case 'batch-retry': runBatchAction(id, 'retry'); break;
     case 'batch-rollback': runBatchAction(id, 'rollback'); break;
     case 'batch-cancel': runBatchAction(id, 'cancel'); break;
+    case 'batch-approve': runBatchAction(id, 'approve'); break;
+    case 'batch-reject': runBatchAction(id, 'reject'); break;
     case 'bind-owner': openBindOwnerModal(id); break;
     case 'save-owner': saveVehicleOwner(id); break;
     case 'unbind-owner': unbindVehicleOwner(element.dataset.vehicleId, element.dataset.userId); break;

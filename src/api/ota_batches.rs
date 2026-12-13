@@ -19,6 +19,8 @@ pub struct CreateBatchRequest {
     pub version: String,
     pub url: String,
     pub sha256: String,
+    #[serde(default)]
+    pub require_approval: bool,
 }
 
 pub async fn list(State(state): State<AppState>, user: AuthUser) -> Result<Json<Value>, AppError> {
@@ -65,6 +67,11 @@ pub async fn create(
         }
     }
     let org = org.expect("non-empty vehicle ids");
+    let (approval_status, job_status) = if payload.require_approval {
+        ("pending", "paused")
+    } else {
+        ("approved", "pending")
+    };
     let batch_id = uuid::Uuid::new_v4().to_string();
     state
         .db
@@ -76,6 +83,8 @@ pub async fn create(
             &payload.sha256.to_ascii_lowercase(),
             &user.username,
             &ids,
+            approval_status,
+            job_status,
         )
         .await?;
     state
@@ -345,4 +354,68 @@ pub async fn export(
         csv,
     )
         .into_response())
+}
+
+pub async fn approve(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    if !user.is_admin() {
+        return Err(AppError::forbidden("仅管理员可审批批次"));
+    }
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    if !state.db.approve_ota_batch(&id).await? {
+        return Err(AppError::conflict("批次不在待审批状态"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.approve",
+            &id,
+            "approved",
+        )
+        .await?;
+    Ok(Json(json!({"id": id, "approval_status": "approved"})))
+}
+
+pub async fn reject(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    if !user.is_admin() {
+        return Err(AppError::forbidden("仅管理员可审批批次"));
+    }
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    if !state.db.reject_ota_batch(&id).await? {
+        return Err(AppError::conflict("批次不在待审批状态"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.reject",
+            &id,
+            "rejected",
+        )
+        .await?;
+    Ok(Json(json!({"id": id, "approval_status": "rejected"})))
 }

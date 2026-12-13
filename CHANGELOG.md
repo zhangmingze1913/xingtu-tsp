@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 - 2026-12-13
+
+- OTA 批次审批流：require_approval、管理员 approve/reject、任务暂停/取消
+- 控制台审批状态与操作
+
 ## 0.4.0 - 2026-12-13
 
 - OTA 批次 CSV 导出（API + 控制台入口）

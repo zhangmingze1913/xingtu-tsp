@@ -413,3 +413,118 @@ async fn gray_releases_a_percentage_of_jobs() {
     assert_eq!(status, StatusCode::OK, "{resumed}");
     assert_eq!(resumed["resumed"], 1);
 }
+
+#[tokio::test]
+async fn batch_requires_admin_approval_when_requested() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let a = create_vehicle(&app, &admin, "LSVAA2A41NXAPPRO1", "APPR001").await;
+    let b = create_vehicle(&app, &admin, "LSVAA2A41NXAPPRO2", "APPR002").await;
+    let body = json!({
+        "vehicle_ids": [a, b],
+        "version": "5.0.0",
+        "url": "https://example.com/approval.bin",
+        "sha256": "1".repeat(64),
+        "require_approval": true
+    });
+    let (status, batch) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{batch}");
+    assert_eq!(batch["batch"]["approval_status"], "pending");
+    let id = batch["batch"]["id"].as_str().unwrap();
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    for item in detail["items"].as_array().unwrap() {
+        assert_eq!(item["job"]["status"], "paused");
+    }
+    let job_id = detail["items"][0]["job"]["id"].as_str().unwrap();
+    let vehicle_id = detail["items"][0]["vehicle_id"].as_str().unwrap();
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{vehicle_id}/ota/{job_id}/report"),
+        Some(&admin),
+        Some(json!({"status": "installed"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    let (status, approved) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/approve"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{approved}");
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(detail["batch"]["approval_status"], "approved");
+    for item in detail["items"].as_array().unwrap() {
+        assert_eq!(item["job"]["status"], "pending");
+    }
+
+    let (status, rejected_batch) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(json!({
+            "vehicle_ids": [a],
+            "version": "5.0.1",
+            "url": "https://example.com/approval2.bin",
+            "sha256": "2".repeat(64),
+            "require_approval": true
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{rejected_batch}");
+    let rejected_id = rejected_batch["batch"]["id"].as_str().unwrap();
+    let (status, rejected) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{rejected_id}/reject"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{rejected}");
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{rejected_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(detail["batch"]["approval_status"], "rejected");
+    assert_eq!(detail["items"][0]["job"]["status"], "cancelled");
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{rejected_id}/approve"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+}

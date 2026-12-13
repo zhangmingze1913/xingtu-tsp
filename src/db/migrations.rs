@@ -270,6 +270,11 @@ impl Db {
              )",
         )
         .await?;
+        self.apply_migration(
+            "0040_ota_batch_approval",
+            "ALTER TABLE ota_batches ADD COLUMN approval_status VARCHAR(20) NOT NULL DEFAULT 'approved'",
+        )
+        .await?;
         self.apply_migration("0037_audit_activation_index", audit_index)
             .await?;
         self.apply_migration(

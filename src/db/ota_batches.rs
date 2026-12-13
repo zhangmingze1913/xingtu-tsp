@@ -15,6 +15,7 @@ pub struct OtaBatch {
     pub sha256: String,
     pub created_by: String,
     pub created_at: String,
+    pub approval_status: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -62,13 +63,15 @@ impl Db {
         sha256: &str,
         created_by: &str,
         vehicle_ids: &[String],
+        approval_status: &str,
+        job_status: &str,
     ) -> AppResult<Vec<(String, String)>> {
         let now = now_iso();
         let mut tx = self.pool().begin().await?;
         self.query(
             "INSERT INTO ota_batches
-             (id, org_name, firmware_version, url, sha256, created_by, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+             (id, org_name, firmware_version, url, sha256, created_by, created_at, approval_status)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         )
         .bind(batch_id)
         .bind(org_name)
@@ -77,6 +80,7 @@ impl Db {
         .bind(sha256)
         .bind(created_by)
         .bind(&now)
+        .bind(approval_status)
         .execute(&mut tx)
         .await?;
         let mut created = Vec::with_capacity(vehicle_ids.len());
@@ -86,7 +90,7 @@ impl Db {
                 "INSERT INTO ota_jobs
                  (id, vehicle_id, org_name, firmware_version, url, sha256, status,
                   created_by, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
             )
             .bind(&job_id)
             .bind(vehicle_id)
@@ -94,6 +98,7 @@ impl Db {
             .bind(firmware_version)
             .bind(url)
             .bind(sha256)
+            .bind(job_status)
             .bind(created_by)
             .bind(&now)
             .execute(&mut tx)
@@ -134,7 +139,7 @@ impl Db {
     pub async fn ota_batch(&self, id: &str) -> AppResult<Option<OtaBatch>> {
         let row = self
             .query(
-                "SELECT id, org_name, firmware_version, url, sha256, created_by, created_at
+                "SELECT id, org_name, firmware_version, url, sha256, created_by, created_at, approval_status
                  FROM ota_batches WHERE id = ?1",
             )
             .bind(id)
@@ -146,7 +151,7 @@ impl Db {
     pub async fn list_ota_batches(&self, org: &str) -> AppResult<Vec<OtaBatch>> {
         let rows = self
             .query(
-                "SELECT id, org_name, firmware_version, url, sha256, created_by, created_at
+                "SELECT id, org_name, firmware_version, url, sha256, created_by, created_at, approval_status
                  FROM ota_batches WHERE (?1 = '*' OR org_name = ?1)
                  ORDER BY created_at DESC",
             )
@@ -218,6 +223,63 @@ impl Db {
         }
         tx.commit().await?;
         Ok((release, total - release))
+    }
+
+    pub async fn approve_ota_batch(&self, batch_id: &str) -> AppResult<bool> {
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        let updated = self
+            .query(
+                "UPDATE ota_batches SET approval_status = 'approved'
+                 WHERE id = ?1 AND approval_status = 'pending'",
+            )
+            .bind(batch_id)
+            .execute(&mut tx)
+            .await?;
+        if updated.rows_affected() == 0 {
+            tx.rollback().await?;
+            return Ok(false);
+        }
+        self.query(
+            "UPDATE ota_jobs SET status = 'pending', updated_at = ?2
+             WHERE status = 'paused'
+               AND id IN (SELECT job_id FROM ota_batch_items WHERE batch_id = ?1)",
+        )
+        .bind(batch_id)
+        .bind(&now)
+        .execute(&mut tx)
+        .await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    pub async fn reject_ota_batch(&self, batch_id: &str) -> AppResult<bool> {
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        let updated = self
+            .query(
+                "UPDATE ota_batches SET approval_status = 'rejected'
+                 WHERE id = ?1 AND approval_status = 'pending'",
+            )
+            .bind(batch_id)
+            .execute(&mut tx)
+            .await?;
+        if updated.rows_affected() == 0 {
+            tx.rollback().await?;
+            return Ok(false);
+        }
+        self.query(
+            "UPDATE ota_jobs
+             SET status = 'cancelled', updated_at = ?2, completed_at = ?2
+             WHERE status IN ('pending', 'paused')
+               AND id IN (SELECT job_id FROM ota_batch_items WHERE batch_id = ?1)",
+        )
+        .bind(batch_id)
+        .bind(&now)
+        .execute(&mut tx)
+        .await?;
+        tx.commit().await?;
+        Ok(true)
     }
 
     pub async fn cancel_ota_batch_jobs(&self, batch_id: &str) -> AppResult<u64> {
@@ -412,5 +474,6 @@ fn map_batch(row: sqlx::any::AnyRow) -> OtaBatch {
         sha256: row.get(4),
         created_by: row.get(5),
         created_at: row.get(6),
+        approval_status: row.get(7),
     }
 }

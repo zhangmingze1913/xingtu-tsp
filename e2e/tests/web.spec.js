@@ -304,10 +304,14 @@ test('ota batch create and detail', async ({ page, request }) => {
   await page.fill('#batchForm [name="version"]', '4.0.0');
   await page.fill('#batchForm [name="url"]', 'https://example.com/ota.bin');
   await page.fill('#batchForm [name="sha256"]', 'a'.repeat(64));
+  await page.check('#batchForm [name="require_approval"]');
   await page.click('[data-action="save-ota-batch"]');
   await expect(page.locator('tbody')).toContainText('4.0.0');
   await page.click('tr[data-action="batch-detail"]:has-text("4.0.0")');
   await expect(page.locator('#modalRoot')).toContainText('OTA 批次 4.0.0');
+  await expect(page.locator('#modalRoot')).toContainText('审批：pending');
   await expect(page.locator('#modalRoot tbody tr')).toHaveCount(2);
   await expect(page.locator('#modalRoot a[href$="/export"]')).toBeVisible();
+  await page.click('[data-action="batch-approve"]');
+  await expect(page.locator('#modalRoot')).toContainText('审批：approved');
 });
