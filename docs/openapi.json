@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.3.5",
+    "version": "0.3.6",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
@@ -1221,6 +1221,29 @@
         "responses": {
           "200": {
             "description": "Retried count"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/ota/batches/{id}/rollback": {
+      "post": {
+        "summary": "Rollback batch to previous installed versions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rolled/skipped counts"
           },
           "404": {
             "description": "Not found"

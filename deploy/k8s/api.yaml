@@ -62,7 +62,7 @@ spec:
               app: tsp-api
       containers:
         - name: api
-          image: xingtu-tsp:0.3.5
+          image: xingtu-tsp:0.3.6
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

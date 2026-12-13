@@ -200,7 +200,79 @@ impl Db {
         Ok(result.rows_affected())
     }
 
-    /// Replace failed jobs in a batch with fresh pending jobs, atomically.
+    /// Roll each vehicle in the batch back to its most recent installed version.
+    pub async fn rollback_ota_batch_jobs(&self, batch_id: &str) -> AppResult<(u64, u64)> {
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        let rows = self
+            .query(
+                "SELECT i.vehicle_id, j.id, j.created_at, j.org_name
+                 FROM ota_batch_items i
+                 JOIN ota_jobs j ON j.id = i.job_id
+                 WHERE i.batch_id = ?1
+                 ORDER BY i.vehicle_id",
+            )
+            .bind(batch_id)
+            .fetch_all(&mut tx)
+            .await?;
+        let mut rolled = 0u64;
+        let mut skipped = 0u64;
+        for row in &rows {
+            let vehicle_id: String = row.get(0);
+            let current_job: String = row.get(1);
+            let current_created: String = row.get(2);
+            let org_name: String = row.get(3);
+            let previous = self
+                .query(
+                    "SELECT firmware_version, url, sha256
+                     FROM ota_jobs
+                     WHERE vehicle_id = ?1 AND status = 'installed'
+                       AND id <> ?2 AND created_at <= ?3
+                     ORDER BY created_at DESC LIMIT 1",
+                )
+                .bind(&vehicle_id)
+                .bind(&current_job)
+                .bind(&current_created)
+                .fetch_optional(&mut tx)
+                .await?;
+            let Some(previous) = previous else {
+                skipped += 1;
+                continue;
+            };
+            let version: String = previous.get(0);
+            let url: String = previous.get(1);
+            let sha256: String = previous.get(2);
+            let job_id = uuid::Uuid::new_v4().to_string();
+            self.query(
+                "INSERT INTO ota_jobs
+                 (id, vehicle_id, org_name, firmware_version, url, sha256, status,
+                  created_by, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', 'rollback', ?7, ?7)",
+            )
+            .bind(&job_id)
+            .bind(&vehicle_id)
+            .bind(&org_name)
+            .bind(&version)
+            .bind(&url)
+            .bind(&sha256)
+            .bind(&now)
+            .execute(&mut tx)
+            .await?;
+            self.query(
+                "UPDATE ota_batch_items SET job_id = ?3
+                 WHERE batch_id = ?1 AND vehicle_id = ?2",
+            )
+            .bind(batch_id)
+            .bind(&vehicle_id)
+            .bind(&job_id)
+            .execute(&mut tx)
+            .await?;
+            rolled += 1;
+        }
+        tx.commit().await?;
+        Ok((rolled, skipped))
+    }
+
     pub async fn retry_failed_ota_batch_jobs(&self, batch_id: &str) -> AppResult<u64> {
         let now = now_iso();
         let mut tx = self.pool().begin().await?;

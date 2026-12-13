@@ -231,3 +231,87 @@ async fn ota_batch_creates_jobs_for_all_vehicles() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn rollback_restores_previous_installed_version() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let a = create_vehicle(&app, &admin, "LSVAA2A41NXROLL01", "ROLL001").await;
+    let b = create_vehicle(&app, &admin, "LSVAA2A41NXROLL02", "ROLL002").await;
+    let sha = "d".repeat(64);
+    let (status, first) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(json!({
+            "vehicle_ids": [a, b],
+            "version": "1.0.0",
+            "url": "https://example.com/v1.bin",
+            "sha256": sha
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{first}");
+    let first_id = first["batch"]["id"].as_str().unwrap();
+    let (_, first_detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{first_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    for item in first_detail["items"].as_array().unwrap() {
+        let vehicle_id = item["vehicle_id"].as_str().unwrap();
+        let job_id = item["job"]["id"].as_str().unwrap();
+        let (status, _) = common::request(
+            &app,
+            Method::POST,
+            &format!("/api/vehicles/{vehicle_id}/ota/{job_id}/report"),
+            Some(&admin),
+            Some(json!({"status": "installed"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    let (status, second) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(json!({
+            "vehicle_ids": [a, b],
+            "version": "2.0.0",
+            "url": "https://example.com/v2.bin",
+            "sha256": "e".repeat(64)
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{second}");
+    let second_id = second["batch"]["id"].as_str().unwrap();
+    let (status, rolled) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{second_id}/rollback"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{rolled}");
+    assert_eq!(rolled["rolled_back"], 2);
+    assert_eq!(rolled["skipped"], 0);
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{second_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    for item in detail["items"].as_array().unwrap() {
+        assert_eq!(item["job"]["status"], "pending");
+        assert_eq!(item["job"]["firmware_version"], "1.0.0");
+    }
+}

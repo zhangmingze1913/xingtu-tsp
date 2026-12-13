@@ -71,7 +71,7 @@ spec:
               app: tsp-jt808
       containers:
         - name: gateway
-          image: xingtu-tsp:0.3.5
+          image: xingtu-tsp:0.3.6
           imagePullPolicy: IfNotPresent
           ports:
             - name: jt808

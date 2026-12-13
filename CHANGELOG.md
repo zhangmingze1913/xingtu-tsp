@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.6 - 2026-12-13
+
+- OTA 批次回滚：每车回退到最近 installed 版本，创建 pending job；无历史跳过
+
 ## 0.3.5 - 2026-12-13
 
 - OTA 批次失败重试：failed -> 新 pending job，事务更新批次关联

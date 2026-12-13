@@ -232,3 +232,33 @@ pub async fn retry(
         .await?;
     Ok(Json(json!({"id": id, "retried": retried})))
 }
+
+pub async fn rollback(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    let (rolled, skipped) = state.db.rollback_ota_batch_jobs(&id).await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.rollback",
+            &id,
+            &format!("rolled={rolled};skipped={skipped}"),
+        )
+        .await?;
+    Ok(Json(
+        json!({"id": id, "rolled_back": rolled, "skipped": skipped}),
+    ))
+}
