@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 - 2026-12-13
+
+- OTA 批次暂停/恢复：pending <-> paused，暂停期间拒绝回执
+
 ## 0.3.3 - 2026-12-13
 
 - 新增 OTA 批次取消：pending/downloading -> cancelled，终态不变

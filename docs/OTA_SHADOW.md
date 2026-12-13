@@ -11,6 +11,8 @@ GET  /api/ota/batches
 POST /api/ota/batches
 GET  /api/ota/batches/{id}
 POST /api/ota/batches/{id}/cancel
+POST /api/ota/batches/{id}/pause
+POST /api/ota/batches/{id}/resume
 ```
 
 取消：
@@ -18,7 +20,9 @@ POST /api/ota/batches/{id}/cancel
 ```text
 将 batch 内 pending/downloading job 置为 cancelled
 终态 job 不变
-cancelled job 不能再回执
+暂停：pending -> paused；恢复：paused -> pending
+paused job 不能回执
+取消覆盖 pending/paused/downloading
 ```
 
 创建：

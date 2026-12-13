@@ -51,7 +51,7 @@ spec:
         fsGroup: 10001
       containers:
         - name: api
-          image: xingtu-tsp:0.3.3
+          image: xingtu-tsp:0.3.4
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

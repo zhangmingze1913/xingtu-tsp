@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
@@ -1152,6 +1152,52 @@
         "responses": {
           "200": {
             "description": "Cancelled count"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/ota/batches/{id}/pause": {
+      "post": {
+        "summary": "Pause batch jobs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Affected count"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/ota/batches/{id}/resume": {
+      "post": {
+        "summary": "Resume batch jobs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Affected count"
           },
           "404": {
             "description": "Not found"

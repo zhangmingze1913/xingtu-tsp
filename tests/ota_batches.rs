@@ -68,6 +68,69 @@ async fn ota_batch_creates_jobs_for_all_vehicles() {
     assert_eq!(status, StatusCode::OK, "{listed}");
     assert_eq!(listed["items"].as_array().unwrap().len(), 1);
 
+    let (status, paused) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/pause"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{paused}");
+    assert_eq!(paused["paused"], 2);
+    let (status, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    for item in detail["items"].as_array().unwrap() {
+        assert_eq!(item["job"]["status"], "paused");
+    }
+    let (_, paused_job) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/vehicles/{a}/ota"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let paused_job_id = paused_job["items"][0]["id"].as_str().unwrap();
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{a}/ota/{paused_job_id}/report"),
+        Some(&admin),
+        Some(json!({"status": "installed"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    let (status, resumed) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/resume"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{resumed}");
+    assert_eq!(resumed["resumed"], 2);
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    for item in detail["items"].as_array().unwrap() {
+        assert_eq!(item["job"]["status"], "pending");
+    }
+
     let job_id = detail["items"]
         .as_array()
         .unwrap()

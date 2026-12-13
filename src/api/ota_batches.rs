@@ -148,3 +148,59 @@ pub async fn cancel(
         .await?;
     Ok(Json(json!({"id": id, "cancelled": cancelled})))
 }
+
+pub async fn pause(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    let paused = state.db.pause_ota_batch_jobs(&id).await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.pause",
+            &id,
+            &format!("paused={paused}"),
+        )
+        .await?;
+    Ok(Json(json!({"id": id, "paused": paused})))
+}
+
+pub async fn resume(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    let resumed = state.db.resume_ota_batch_jobs(&id).await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.resume",
+            &id,
+            &format!("resumed={resumed}"),
+        )
+        .await?;
+    Ok(Json(json!({"id": id, "resumed": resumed})))
+}
