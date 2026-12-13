@@ -13,6 +13,7 @@ GET  /api/ota/batches/{id}
 POST /api/ota/batches/{id}/cancel
 POST /api/ota/batches/{id}/pause
 POST /api/ota/batches/{id}/resume
+POST /api/ota/batches/{id}/retry
 ```
 
 取消：
@@ -23,6 +24,7 @@ POST /api/ota/batches/{id}/resume
 暂停：pending -> paused；恢复：paused -> pending
 paused job 不能回执
 取消覆盖 pending/paused/downloading
+重试：failed job 创建新 pending job 并替换批次关联
 ```
 
 创建：

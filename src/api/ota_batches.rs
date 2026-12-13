@@ -204,3 +204,31 @@ pub async fn resume(
         .await?;
     Ok(Json(json!({"id": id, "resumed": resumed})))
 }
+
+pub async fn retry(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    let retried = state.db.retry_failed_ota_batch_jobs(&id).await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.retry",
+            &id,
+            &format!("retried={retried}"),
+        )
+        .await?;
+    Ok(Json(json!({"id": id, "retried": retried})))
+}

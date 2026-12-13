@@ -200,6 +200,59 @@ impl Db {
         Ok(result.rows_affected())
     }
 
+    /// Replace failed jobs in a batch with fresh pending jobs, atomically.
+    pub async fn retry_failed_ota_batch_jobs(&self, batch_id: &str) -> AppResult<u64> {
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        let rows = self
+            .query(
+                "SELECT i.vehicle_id, j.org_name, j.firmware_version, j.url, j.sha256, j.created_by
+                 FROM ota_batch_items i
+                 JOIN ota_jobs j ON j.id = i.job_id
+                 WHERE i.batch_id = ?1 AND j.status = 'failed'
+                 ORDER BY i.vehicle_id",
+            )
+            .bind(batch_id)
+            .fetch_all(&mut tx)
+            .await?;
+        for row in &rows {
+            let vehicle_id: String = row.get(0);
+            let org_name: String = row.get(1);
+            let version: String = row.get(2);
+            let url: String = row.get(3);
+            let sha256: String = row.get(4);
+            let created_by: String = row.get(5);
+            let job_id = uuid::Uuid::new_v4().to_string();
+            self.query(
+                "INSERT INTO ota_jobs
+                 (id, vehicle_id, org_name, firmware_version, url, sha256, status,
+                  created_by, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)",
+            )
+            .bind(&job_id)
+            .bind(&vehicle_id)
+            .bind(&org_name)
+            .bind(&version)
+            .bind(&url)
+            .bind(&sha256)
+            .bind(&created_by)
+            .bind(&now)
+            .execute(&mut tx)
+            .await?;
+            self.query(
+                "UPDATE ota_batch_items SET job_id = ?3
+                 WHERE batch_id = ?1 AND vehicle_id = ?2",
+            )
+            .bind(batch_id)
+            .bind(&vehicle_id)
+            .bind(&job_id)
+            .execute(&mut tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(rows.len() as u64)
+    }
+
     pub async fn ota_batch_jobs(
         &self,
         batch_id: &str,

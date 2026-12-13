@@ -137,7 +137,52 @@ async fn ota_batch_creates_jobs_for_all_vehicles() {
         .iter()
         .find(|item| item["vehicle_id"] == a)
         .and_then(|item| item["job"]["id"].as_str())
-        .unwrap();
+        .unwrap()
+        .to_string();
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{a}/ota/{job_id}/report"),
+        Some(&admin),
+        Some(json!({"status": "failed", "error": "test failure"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, retried) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/retry"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{retried}");
+    assert_eq!(retried["retried"], 1);
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let job_id = detail["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["vehicle_id"] == a)
+        .and_then(|item| item["job"]["id"].as_str())
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        detail["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["vehicle_id"] == a)
+            .unwrap()["job"]["status"],
+        "pending"
+    );
     let (status, cancelled) = common::request(
         &app,
         Method::POST,

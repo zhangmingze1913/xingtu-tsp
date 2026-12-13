@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5 - 2026-12-13
+
+- OTA 批次失败重试：failed -> 新 pending job，事务更新批次关联
+
 ## 0.3.4 - 2026-12-13
 
 - OTA 批次暂停/恢复：pending <-> paused，暂停期间拒绝回执
