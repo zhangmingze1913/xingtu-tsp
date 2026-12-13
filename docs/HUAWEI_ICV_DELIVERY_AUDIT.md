@@ -265,20 +265,20 @@ HJ1239 规范/设备
 ```
 
 
-## 8. 0.3.8 追加交付（2026-12-13）
+## 8. 1.0 追加交付（2026-12-13）
 
 ```text
 OTA 批次：创建/详情/暂停/恢复/取消/失败重试/回滚/灰度/Web 控制台
 安全：HttpOnly access+refresh Cookie、双提交 CSRF、CSP 自动哈希
 性能：批次详情单 JOIN、审计索引、鉴权负缓存
-版本：0.3.8
+版本：1.0.0
 ```
 
 最终验证：
 
 ```text
 lib                    347 passed
-integration            79 passed
-Playwright              8 passed
-GitHub Actions          run 49085008785 success
+其余集成/二进制       85 passed
+Playwright              9 passed
+GitHub Actions          run 49102630876 success
 ```

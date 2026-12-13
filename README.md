@@ -479,7 +479,7 @@ cargo run --release
 - SQLite 开启 WAL 与外键约束；PostgreSQL 使用事务级 advisory lock 串行化多副本建表，使用会话级 advisory lock 串行化 demo seed。
 - MySQL 使用 InnoDB/utf8mb4；`sqlx::Any` 将 MySQL `TEXT` 识别为 BLOB，因此 schema 使用有界 `VARCHAR`（payload/polygon 8000，message/result 2048），超长文本需改表或走对象存储。终端号唯一性使用生成列，MariaDB 需 10.2+。
 - MySQL 集群使用 `GET_LOCK` 串行化首次种子；DDL 使用 `CREATE TABLE IF NOT EXISTS`，建议生产升级仍由独立 migration Job 执行。
-- 当前没有版本化 ALTER 迁移；生产升级建议用独立 migration Job，遵循 expand/contract。
+- 迁移已版本化（`0001`..`0040`），启动时按 `schema_migrations` 顺序补齐；生产升级仍建议用独立 migration Job，遵循 expand/contract。
 
 ## 10. 生产化演进建议
 

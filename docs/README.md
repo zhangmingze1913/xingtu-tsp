@@ -144,3 +144,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [变更记录](../CHANGELOG.md)
 
 - [1.0 规划与门槛](V1_0_PLAN.md)
+
+- [1.0.0 发布说明](RELEASE_1_0.md)
