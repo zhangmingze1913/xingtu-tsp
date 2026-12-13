@@ -32,6 +32,18 @@
 | 空间库 | PostgreSQL + PostGIS 或 KingbaseES + KGIS：轨迹/位置 geometry(Point,4326)、GiST 索引、附近/bbox 查询；无扩展时降级 lat/lon |
 | 演示体系 | 18 台车辆、7 日历史、5 个围栏、告警/指令种子数据、内嵌车队模拟器 |
 
+## 1.2 华为对标新增能力
+
+| 能力 | 实现 |
+| --- | --- |
+| 车辆激活/车主 | 一次性 SHA-256 激活码、24h、owner 自动绑定、车主/驾驶员管理、转让 |
+| 数字钥匙 | owner/driver/guest、命令权限、TTL、撤销、nonce 防重放、Web 管理 |
+| 设备影子 | desired/reported/version、Web 编辑 desired |
+| OTA | 任务创建、状态回执、Web 创建/回执 |
+| 运营分析 | 车辆/上报/里程/告警/安全/TOP 聚合 |
+| MQTT | JSON 遥测桥、VIN 映射、ACK |
+| IAM | 用户/角色/组织管理、密码重置、即时吊销、Redis 集群传播 |
+
 ## 1.1 文档入口
 
 交付文档统一入口：[docs/README.md](docs/README.md)。

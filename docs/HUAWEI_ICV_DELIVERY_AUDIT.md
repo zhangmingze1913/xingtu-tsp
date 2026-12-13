@@ -1,7 +1,7 @@
 # 华为 IoV/VDAS 对标交付审计
 
 > 审计日期：2026-12-13
-> 仓库基线：`ca33da2`
+> 仓库基线：`9359a62`
 > 对照：
 > - https://www.huaweicloud.com/product/iot/icv.html
 > - https://www.huaweicloud.com/solution/implementations/vdas.html
@@ -21,7 +21,7 @@
 | 连接池默认值 | 完成（200 终端） | `2895ab1` `aa2c298` | PG/MySQL 200/200 |
 | IAM 用户管理 | 完成（内部+Web） | `c256ba8` `c38ff56` `20a528e` | API + Chromium E2E |
 | Web IAM/WS 修复 | 完成 | `9c5b906` `ca33da2` | Playwright E2E |
-| 控制台/生态对齐 | 部分 | — | 仅 IAM 页 |
+| 控制台/生态对齐 | 部分 | 多次提交 | IAM/车辆详情/钥匙/OTA/影子/分析 |
 
 ## 2. 当前可复现能力
 
@@ -193,7 +193,7 @@ ISO/功能安全
 3. OTA 无固件签名验证/差分升级
 4. MQTT 无 TLS/客户端证书/主题 ACL
 5. 分析里程按 odometer 差值，忽略重置
-6. 浏览器 E2E 已覆盖 IAM/车辆/告警/远控，地图/媒体为手工验证
+6. 浏览器 E2E 已覆盖 IAM/车辆/告警/远控/地图/媒体/移动端/车主转让
 7. 20k 单机数据不是 50k/1M 证明
 8. 华为“亿级连接/百万并发”为厂商自述，未独立复现
 ```
