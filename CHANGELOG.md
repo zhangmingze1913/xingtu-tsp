@@ -1,0 +1,33 @@
+# Changelog
+
+## 0.2.0 - 2026-12-13
+
+### Added
+
+- 车辆激活、车主自动绑定、车主/驾驶员管理、车主转让
+- 数字钥匙：owner/driver/guest、命令权限、TTL、撤销、nonce 防重放
+- 设备影子 desired/reported/version 与 Web 编辑
+- OTA 任务创建、状态回执、Web 创建/回执
+- 运营分析聚合 API
+- MQTT JSON 遥测桥
+- IAM 用户管理、密码重置、即时吊销、Redis 跨节点传播
+- Playwright E2E 套件与 CI e2e job
+
+### Security
+
+- HttpOnly access/refresh Cookie，localStorage 不再保存 token
+- 双提交 CSRF（tsp_csrf + X-CSRF-Token）
+- CSP、nosniff、SAMEORIGIN、no-referrer、Permissions-Policy；production HSTS
+- 激活失败限流（5 次/15 分钟）
+- 数字钥匙 nonce 必填与过期清理
+
+### Performance
+
+- PostgreSQL/MySQL 默认连接池 10 -> 50，acquire 30s
+- audit_logs(action,target,created_at) 索引
+- 集群用户吊销 Redis 查询 5 秒负缓存
+
+### Breaking
+
+- 数字钥匙远控需要 `X-Vehicle-Nonce`
+- 浏览器 Cookie 认证；API 客户端仍可用 Bearer
