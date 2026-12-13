@@ -101,6 +101,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/ota/batches/{id}/resume", post(ota_batches::resume))
         .route("/ota/batches/{id}/retry", post(ota_batches::retry))
         .route("/ota/batches/{id}/rollback", post(ota_batches::rollback))
+        .route("/ota/batches/{id}/gray", post(ota_batches::gray))
         .route("/vehicles/{id}/ota/{job_id}/report", post(ota::report))
         .route(
             "/vehicles/{id}/activation",

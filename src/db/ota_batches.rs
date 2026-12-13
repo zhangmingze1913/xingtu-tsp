@@ -184,6 +184,42 @@ impl Db {
         Ok(result.rows_affected())
     }
 
+    /// Release `percent` of pending jobs, pause the rest. Returns (released, paused).
+    pub async fn gray_ota_batch_jobs(&self, batch_id: &str, percent: u8) -> AppResult<(u64, u64)> {
+        let percent = percent.clamp(1, 100) as u64;
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        let rows = self
+            .query(
+                "SELECT j.id
+                 FROM ota_batch_items i
+                 JOIN ota_jobs j ON j.id = i.job_id
+                 WHERE i.batch_id = ?1 AND j.status = 'pending'
+                 ORDER BY i.vehicle_id",
+            )
+            .bind(batch_id)
+            .fetch_all(&mut tx)
+            .await?;
+        let total = rows.len() as u64;
+        let release = (total * percent).div_ceil(100).max(1).min(total);
+        for (index, row) in rows.iter().enumerate() {
+            if (index as u64) < release {
+                continue;
+            }
+            let job_id: String = row.get(0);
+            self.query(
+                "UPDATE ota_jobs SET status = 'paused', updated_at = ?2
+                 WHERE id = ?1 AND status = 'pending'",
+            )
+            .bind(&job_id)
+            .bind(&now)
+            .execute(&mut tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok((release, total - release))
+    }
+
     pub async fn cancel_ota_batch_jobs(&self, batch_id: &str) -> AppResult<u64> {
         let now = now_iso();
         let result = self

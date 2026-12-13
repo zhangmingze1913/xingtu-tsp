@@ -262,3 +262,48 @@ pub async fn rollback(
         json!({"id": id, "rolled_back": rolled, "skipped": skipped}),
     ))
 }
+
+#[derive(Debug, serde::Deserialize)]
+pub struct GrayRequest {
+    pub percent: u8,
+}
+
+pub async fn gray(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+    Json(payload): Json<GrayRequest>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    if payload.percent == 0 {
+        return Err(AppError::bad_request("percent must be 1..=100"));
+    }
+    let (released, paused) = state.db.gray_ota_batch_jobs(&id, payload.percent).await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.gray",
+            &id,
+            &format!(
+                "percent={};released={released};paused={paused}",
+                payload.percent
+            ),
+        )
+        .await?;
+    Ok(Json(json!({
+        "id": id,
+        "percent": payload.percent,
+        "released": released,
+        "paused": paused
+    })))
+}

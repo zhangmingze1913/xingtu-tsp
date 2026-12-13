@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.7 - 2026-12-13
+
+- OTA 批次灰度：按 percent 放行 pending，其余 paused，可后续 resume
+
 ## 0.3.6 - 2026-12-13
 
 - OTA 批次回滚：每车回退到最近 installed 版本，创建 pending job；无历史跳过

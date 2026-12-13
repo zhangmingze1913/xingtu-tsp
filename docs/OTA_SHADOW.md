@@ -15,6 +15,7 @@ POST /api/ota/batches/{id}/pause
 POST /api/ota/batches/{id}/resume
 POST /api/ota/batches/{id}/retry
 POST /api/ota/batches/{id}/rollback
+POST /api/ota/batches/{id}/gray
 ```
 
 取消：
@@ -27,6 +28,7 @@ paused job 不能回执
 取消覆盖 pending/paused/downloading
 重试：failed job 创建新 pending job 并替换批次关联
 回滚：每车找最近 installed 版本，创建 pending job；无历史则跳过
+灰度：按 percent 保留 pending，其余置 paused；resume 可继续放量
 ```
 
 创建：

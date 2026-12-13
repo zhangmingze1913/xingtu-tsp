@@ -315,3 +315,71 @@ async fn rollback_restores_previous_installed_version() {
         assert_eq!(item["job"]["firmware_version"], "1.0.0");
     }
 }
+
+#[tokio::test]
+async fn gray_releases_a_percentage_of_jobs() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let a = create_vehicle(&app, &admin, "LSVAA2A41NXGRAY01", "GRAY001").await;
+    let b = create_vehicle(&app, &admin, "LSVAA2A41NXGRAY02", "GRAY002").await;
+    let (status, batch) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(json!({
+            "vehicle_ids": [a, b],
+            "version": "3.0.0",
+            "url": "https://example.com/gray.bin",
+            "sha256": "f".repeat(64)
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{batch}");
+    let id = batch["batch"]["id"].as_str().unwrap();
+    let (status, gray) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/gray"),
+        Some(&admin),
+        Some(json!({"percent": 50})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{gray}");
+    assert_eq!(gray["released"], 1);
+    assert_eq!(gray["paused"], 1);
+
+    let (_, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let statuses: Vec<&str> = detail["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["job"]["status"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        statuses.iter().filter(|value| **value == "pending").count(),
+        1
+    );
+    assert_eq!(
+        statuses.iter().filter(|value| **value == "paused").count(),
+        1
+    );
+
+    let (status, resumed) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/resume"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{resumed}");
+    assert_eq!(resumed["resumed"], 1);
+}
