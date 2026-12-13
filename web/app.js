@@ -67,8 +67,7 @@ const VIEW_META = {
 };
 
 const state = {
-  token: localStorage.getItem('tsp_token') || '',
-  refreshToken: localStorage.getItem('tsp_refresh_token') || '',
+  token: '',
   user: JSON.parse(localStorage.getItem('tsp_user') || 'null'),
   view: 'dashboard',
   dashboard: null,
@@ -231,6 +230,7 @@ async function api(path, options = {}) {
     response = await fetch(`/api${path}`, {
       method: options.method || 'GET',
       headers,
+      credentials: 'same-origin',
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined
     });
   } catch {
@@ -322,11 +322,10 @@ async function login(event) {
   button.innerHTML = `<span class="spinner"></span><span>正在验证</span>`;
   try {
     const data = await api('/auth/login', { method: 'POST', body: { username, password } });
-    state.token = data.access_token || data.token;
-    state.refreshToken = data.refresh_token || '';
+    state.token = '';
     state.user = data.user;
-    localStorage.setItem('tsp_token', state.token);
-    localStorage.setItem('tsp_refresh_token', state.refreshToken);
+    localStorage.removeItem('tsp_token');
+    localStorage.removeItem('tsp_refresh_token');
     localStorage.setItem('tsp_user', JSON.stringify(data.user));
     scheduleAuthRefresh(data.expires_in);
     applyUser();
@@ -350,40 +349,31 @@ function scheduleAuthRefresh(expiresIn) {
 }
 
 async function refreshSession() {
-  if (!state.refreshToken) { logout(true); return; }
   try {
-    const data = await api('/auth/refresh', {
-      method: 'POST',
-      body: { refresh_token: state.refreshToken }
-    });
-    state.token = data.access_token;
-    state.refreshToken = data.refresh_token;
-    localStorage.setItem('tsp_token', state.token);
-    localStorage.setItem('tsp_refresh_token', state.refreshToken);
+    const data = await api('/auth/refresh', { method: 'POST', body: {} });
+    state.token = '';
     scheduleAuthRefresh(data.expires_in);
+    return true;
   } catch {
-    logout(true);
+    state.token = '';
+    return false;
   }
 }
 
 function logout(silent = false) {
-  const token = state.token;
-  const refreshToken = state.refreshToken;
   state.wsManualClose = true;
   state.ws?.close();
   clearTimeout(state.reconnectTimer);
   clearTimeout(state.authRefreshTimer);
   state.authRefreshTimer = null;
-  if (token) {
-    fetch('/api/auth/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ refresh_token: refreshToken || null }),
-      keepalive: true
-    }).catch(() => {});
-  }
+  fetch('/api/auth/logout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+    credentials: 'same-origin',
+    keepalive: true
+  }).catch(() => {});
   state.token = '';
-  state.refreshToken = '';
   state.user = null;
   localStorage.removeItem('tsp_token');
   localStorage.removeItem('tsp_refresh_token');
@@ -471,7 +461,9 @@ function connectWs() {
   clearTimeout(state.reconnectTimer);
   try { state.ws?.close(); } catch { /* ignore */ }
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const socket = new WebSocket(`${protocol}//${location.host}/api/ws`, [`bearer.${state.token}`]);
+  const socket = state.token
+    ? new WebSocket(`${protocol}//${location.host}/api/ws`, [`bearer.${state.token}`])
+    : new WebSocket(`${protocol}//${location.host}/api/ws`);
   state.ws = socket;
   socket.addEventListener('open', () => setWsState(true));
   socket.addEventListener('message', (event) => {
@@ -2933,9 +2925,17 @@ document.addEventListener('DOMContentLoaded', () => {
   if (state.token) {
     enterApp().catch(() => {
       state.token = '';
-      localStorage.removeItem('tsp_token');
       showLogin();
       setLoginError('登录状态已失效，请重新登录');
+    });
+  } else if (state.user) {
+    refreshSession().then((ok) => {
+      if (!ok) { showLogin(); return; }
+      enterApp().catch(() => {
+        state.token = '';
+        showLogin();
+        setLoginError('登录状态已失效，请重新登录');
+      });
     });
   } else {
     showLogin();

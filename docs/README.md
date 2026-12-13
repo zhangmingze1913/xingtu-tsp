@@ -138,3 +138,5 @@ STANDARDS_REASSESSMENT_2026-11-21.md
 - [浏览器 E2E 冒烟](WEB_E2E.md)
 
 - [服务端安全响应头](SECURITY_HEADERS.md)
+
+- [认证 Cookie 与前端凭证](AUTH_COOKIES.md)

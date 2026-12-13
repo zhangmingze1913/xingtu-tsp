@@ -35,6 +35,18 @@ pub struct AuthUser {
     pub jti: String,
 }
 
+pub(crate) fn access_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| {
+            value.split(';').find_map(|part| {
+                let (name, value) = part.trim().split_once('=')?;
+                (name == "tsp_access" && !value.is_empty()).then(|| value.to_string())
+            })
+        })
+}
+
 impl AuthUser {
     pub fn can_write(&self) -> bool {
         matches!(self.role.as_str(), "admin" | "operator")
@@ -147,9 +159,11 @@ impl FromRequestParts<AppState> for AuthUser {
             .and_then(|value| value.strip_prefix("Bearer "))
             .map(str::trim)
             .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .or_else(|| access_cookie(&parts.headers))
             .ok_or_else(|| AppError::unauthorized("缺少登录凭证"))?;
 
-        let claims = decode_token(&state.jwt, token)?;
+        let claims = decode_token(&state.jwt, &token)?;
         if state.is_access_revoked(&claims.jti).await? {
             return Err(AppError::unauthorized("登录凭证已注销"));
         }

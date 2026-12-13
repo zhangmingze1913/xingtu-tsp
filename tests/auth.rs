@@ -1,10 +1,14 @@
 mod common;
 
-use axum::{http::Method, http::StatusCode};
+use axum::{
+    body::Body,
+    http::{header, Method, Request, StatusCode},
+};
 use serde_json::json;
 use xingtu_tsp::auth::hash_password;
 
 use common::{request, setup};
+use tower::ServiceExt;
 
 #[tokio::test]
 async fn authentication_is_required() {
@@ -128,4 +132,60 @@ async fn rs256_jwks_refresh_rotation_and_logout_revoke_work() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn auth_cookies_are_httponly_and_refresh_without_body_token() {
+    let (app, _) = setup().await;
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"username":"admin","password":"admin123"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let cookies: Vec<String> = response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap().to_string())
+        .collect();
+    let refresh = cookies
+        .iter()
+        .find(|cookie| cookie.starts_with("tsp_refresh="))
+        .expect("refresh cookie");
+    assert!(refresh.contains("HttpOnly"));
+    assert!(refresh.contains("SameSite=Strict"));
+    let access = cookies
+        .iter()
+        .find(|cookie| cookie.starts_with("tsp_access="))
+        .expect("access cookie");
+    assert!(access.contains("HttpOnly"));
+    let refresh_pair = refresh.split(';').next().unwrap();
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/auth/refresh")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, refresh_pair)
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .any(|value| value.to_str().unwrap().starts_with("tsp_access=")));
 }

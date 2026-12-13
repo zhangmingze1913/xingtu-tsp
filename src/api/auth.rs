@@ -1,4 +1,9 @@
-use axum::{extract::State, Json};
+use axum::{
+    extract::State,
+    http::{header, HeaderMap, HeaderValue},
+    response::{IntoResponse, Response},
+    Json,
+};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
@@ -10,10 +15,72 @@ use crate::{
     state::AppState,
 };
 
+const REFRESH_COOKIE: &str = "tsp_refresh";
+const ACCESS_COOKIE: &str = "tsp_access";
+
+fn refresh_cookie(state: &AppState, token: &str) -> String {
+    let secure = if state.config.production {
+        "; Secure"
+    } else {
+        ""
+    };
+    let max_age = (state.config.jwt_refresh_ttl_hours.max(1) * 3600) as u64;
+    format!(
+        "{REFRESH_COOKIE}={token}; HttpOnly; Path=/api/auth; SameSite=Strict; Max-Age={max_age}{secure}"
+    )
+}
+
+fn access_cookie(state: &AppState, token: &str) -> String {
+    let secure = if state.config.production {
+        "; Secure"
+    } else {
+        ""
+    };
+    let max_age = (state.config.jwt_access_ttl_minutes.max(1) * 60) as u64;
+    format!("{ACCESS_COOKIE}={token}; HttpOnly; Path=/; SameSite=Strict; Max-Age={max_age}{secure}")
+}
+
+fn clear_auth_cookies() -> [String; 2] {
+    [
+        format!("{REFRESH_COOKIE}=; HttpOnly; Path=/api/auth; SameSite=Strict; Max-Age=0"),
+        format!("{ACCESS_COOKIE}=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0"),
+    ]
+}
+
+fn cookie_refresh_token(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| {
+            value.split(';').find_map(|part| {
+                let (name, value) = part.trim().split_once('=')?;
+                (name == REFRESH_COOKIE && !value.is_empty()).then(|| value.to_string())
+            })
+        })
+}
+
+fn with_auth_cookies<T: IntoResponse>(
+    state: &AppState,
+    refresh_token: &str,
+    access_token: &str,
+    body: T,
+) -> Response {
+    let mut response = body.into_response();
+    for cookie in [
+        refresh_cookie(state, refresh_token),
+        access_cookie(state, access_token),
+    ] {
+        if let Ok(value) = HeaderValue::from_str(&cookie) {
+            response.headers_mut().append(header::SET_COOKIE, value);
+        }
+    }
+    response
+}
+
 pub async fn login(
     State(state): State<AppState>,
     Json(payload): Json<LoginRequest>,
-) -> AppResult<Json<LoginResponse>> {
+) -> AppResult<Response> {
     let username = payload.username.trim();
     if username.is_empty() || payload.password.is_empty() {
         return Err(AppError::bad_request("请输入用户名和密码"));
@@ -59,21 +126,32 @@ pub async fn login(
             "登录成功",
         )
         .await?;
-    Ok(Json(LoginResponse {
+    let response = LoginResponse {
         token: access_token.clone(),
         access_token,
-        refresh_token,
+        refresh_token: refresh_token.clone(),
         token_type: "Bearer".to_string(),
         expires_in,
         user,
-    }))
+    };
+    Ok(with_auth_cookies(
+        &state,
+        &refresh_token,
+        &response.access_token.clone(),
+        Json(response),
+    ))
 }
 
 pub async fn refresh(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<RefreshRequest>,
-) -> AppResult<Json<RefreshResponse>> {
-    let token_hash = hash_refresh_token(&payload.refresh_token);
+) -> AppResult<Response> {
+    let refresh_token = payload
+        .refresh_token
+        .or_else(|| cookie_refresh_token(&headers))
+        .ok_or_else(|| AppError::bad_request("缺少刷新凭证"))?;
+    let token_hash = hash_refresh_token(&refresh_token);
     let Some(record) = state.db.find_active_refresh(&token_hash).await? else {
         return Err(AppError::unauthorized("刷新凭证无效或已过期"));
     };
@@ -92,19 +170,26 @@ pub async fn refresh(
             "刷新访问凭证",
         )
         .await;
-    Ok(Json(RefreshResponse {
+    let response = RefreshResponse {
         access_token,
-        refresh_token,
+        refresh_token: refresh_token.clone(),
         token_type: "Bearer".to_string(),
         expires_in,
-    }))
+    };
+    Ok(with_auth_cookies(
+        &state,
+        &refresh_token,
+        &response.access_token.clone(),
+        Json(response),
+    ))
 }
 
 pub async fn logout(
     State(state): State<AppState>,
     user: AuthUser,
+    headers: HeaderMap,
     Json(payload): Json<LogoutRequest>,
-) -> AppResult<Json<serde_json::Value>> {
+) -> AppResult<Response> {
     state
         .revoke_access(
             &user.jti,
@@ -113,7 +198,8 @@ pub async fn logout(
             ),
         )
         .await?;
-    if let Some(refresh_token) = payload.refresh_token.as_deref() {
+    let cookie_token = cookie_refresh_token(&headers);
+    if let Some(refresh_token) = payload.refresh_token.as_deref().or(cookie_token.as_deref()) {
         state
             .db
             .revoke_refresh_by_hash(&hash_refresh_token(refresh_token))
@@ -129,7 +215,13 @@ pub async fn logout(
             "注销登录",
         )
         .await;
-    Ok(Json(serde_json::json!({ "revoked": true })))
+    let mut response = Json(serde_json::json!({ "revoked": true })).into_response();
+    for cookie in clear_auth_cookies() {
+        if let Ok(value) = HeaderValue::from_str(&cookie) {
+            response.headers_mut().append(header::SET_COOKIE, value);
+        }
+    }
+    Ok(response)
 }
 
 pub async fn jwks(State(state): State<AppState>) -> Json<serde_json::Value> {

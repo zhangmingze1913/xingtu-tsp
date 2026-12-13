@@ -188,7 +188,7 @@ ISO/功能安全
 ## 5. 残余风险
 
 ```text
-1. 前端 token 仍在 localStorage（安全扫描修复曾被整体回退）
+1. 前端 token 已改为 HttpOnly Cookie（access/refresh），localStorage 不含 token
 2. IAM 吊销已用 Redis 传播，但 Redis 故障时鉴权会失败；双节点吊销已于 2026-12-13 验证
 3. OTA 无固件签名验证/差分升级
 4. MQTT 无 TLS/客户端证书/主题 ACL

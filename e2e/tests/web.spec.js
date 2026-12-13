@@ -268,3 +268,10 @@ test('owner transfer through UI', async ({ page, request }) => {
   await expect(page.locator('#modalRoot')).toContainText(username);
   await expect(page.locator('#modalRoot')).toContainText('车主');
 });
+
+test('session survives page reload via refresh cookie', async ({ page }) => {
+  await uiLogin(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#appView')).not.toHaveClass(/hidden/);
+  await expect(page.locator('#loginView')).toBeHidden();
+});
