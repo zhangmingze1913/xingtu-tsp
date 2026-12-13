@@ -29,6 +29,7 @@ pub struct AppState {
     pub(crate) jwt: Arc<JwtKeys>,
     revoked_tokens: Arc<TokenRevocations>,
     revoked_users: Arc<std::sync::RwLock<std::collections::HashMap<String, i64>>>,
+    user_revocation_cache: Arc<RwLock<HashMap<String, Instant>>>,
 }
 
 struct TokenRevocations {
@@ -220,6 +221,7 @@ impl AppStateBuilder {
             jwt,
             revoked_tokens: Arc::new(TokenRevocations::new()),
             revoked_users: Arc::new(std::sync::RwLock::new(std::collections::HashMap::new())),
+            user_revocation_cache: Arc::new(RwLock::new(HashMap::new())),
         })
     }
 }
@@ -264,6 +266,9 @@ impl AppState {
             }
             entries.insert(user_id.to_string(), cutoff);
         }
+        if let Ok(mut cache) = self.user_revocation_cache.write() {
+            cache.remove(user_id);
+        }
         if self.cluster.enabled() {
             self.cluster
                 .revoke_user_tokens(user_id, cutoff, 3600)
@@ -288,11 +293,24 @@ impl AppState {
         if !self.cluster.enabled() {
             return Ok(false);
         }
+        let now = Instant::now();
+        if let Ok(mut cache) = self.user_revocation_cache.write() {
+            cache.retain(|_, expires| *expires > now);
+            if cache.get(user_id).is_some_and(|expires| *expires > now) {
+                return Ok(false);
+            }
+        }
         let Some(cutoff) = self.cluster.user_token_cutoff(user_id).await? else {
+            if let Ok(mut cache) = self.user_revocation_cache.write() {
+                cache.insert(user_id.to_string(), now + Duration::from_secs(5));
+            }
             return Ok(false);
         };
         if let Ok(mut entries) = self.revoked_users.write() {
             entries.insert(user_id.to_string(), cutoff);
+        }
+        if let Ok(mut cache) = self.user_revocation_cache.write() {
+            cache.insert(user_id.to_string(), now + Duration::from_secs(5));
         }
         Ok(issued_at < cutoff)
     }
