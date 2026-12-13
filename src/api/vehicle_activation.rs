@@ -138,6 +138,14 @@ pub async fn activate(
 ) -> Result<Json<ActivationInfo>, AppError> {
     user.require_write()?;
     access_vehicle(&state, &user, &id).await?;
+    let since = crate::util::iso_from_now_minutes(-15);
+    if state.db.activation_failure_count(&id, &since).await? >= 5 {
+        return Err(AppError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rate_limited",
+            "激活尝试过多，请 15 分钟后重试",
+        ));
+    }
     let record = state
         .db
         .vehicle_activation(&id)
@@ -156,9 +164,29 @@ pub async fn activate(
     }
     let expired = is_expired(record.code_expires_at.as_deref());
     if expired {
+        state
+            .db
+            .audit(
+                Some(&user.id),
+                Some(&user.username),
+                "vehicle.activation.failed",
+                &id,
+                "expired",
+            )
+            .await?;
         return Err(AppError::bad_request("激活码已过期"));
     }
     if record.code_hash.as_deref() != Some(submitted.as_str()) {
+        state
+            .db
+            .audit(
+                Some(&user.id),
+                Some(&user.username),
+                "vehicle.activation.failed",
+                &id,
+                "invalid_code",
+            )
+            .await?;
         return Err(AppError::bad_request("激活码无效"));
     }
     if !state.db.activate_vehicle(&id, &user.username).await? {

@@ -142,3 +142,55 @@ async fn vehicle_activation_is_one_time_and_org_scoped() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
 }
+
+#[tokio::test]
+async fn activation_attempts_are_rate_limited() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let (status, vehicle) = common::request(
+        &app,
+        Method::POST,
+        "/api/vehicles",
+        Some(&admin),
+        Some(json!({
+            "vin": "LSVAA2A41NX940001",
+            "plate_no": "RATE001",
+            "model": "RATE-1",
+            "driver_name": "Owner",
+            "driver_phone": "13800138014",
+            "org_name": "Org-A"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{vehicle}");
+    let id = vehicle["id"].as_str().unwrap().to_string();
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/activation"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    for _ in 0..5 {
+        let (status, _) = common::request(
+            &app,
+            Method::POST,
+            &format!("/api/vehicles/{id}/activate"),
+            Some(&admin),
+            Some(json!({"code": "TSP-WRONG"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{id}/activate"),
+        Some(&admin),
+        Some(json!({"code": "TSP-WRONG"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}

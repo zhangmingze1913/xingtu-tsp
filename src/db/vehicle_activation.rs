@@ -42,6 +42,18 @@ impl Db {
         }))
     }
 
+    pub async fn activation_failure_count(&self, vehicle_id: &str, since: &str) -> AppResult<i64> {
+        let row = self
+            .query(
+                "SELECT COUNT(*) FROM audit_logs
+                 WHERE action = 'vehicle.activation.failed' AND target = ?1 AND created_at >= ?2",
+            )
+            .bind(vehicle_id)
+            .bind(since)
+            .fetch_one(self.pool())
+            .await?;
+        Ok(row.get(0))
+    }
     pub async fn issue_vehicle_activation(
         &self,
         vehicle_id: &str,
