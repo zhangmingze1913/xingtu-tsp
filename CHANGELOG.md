@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 - 2026-12-13
+
+- 新增 OTA 批次取消：pending/downloading -> cancelled，终态不变
+
 ## 0.3.2 - 2026-12-13
 
 - OTA 批次详情改为单次 JOIN，移除最多 100 次 N+1 job 查询

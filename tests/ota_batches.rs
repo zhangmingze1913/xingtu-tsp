@@ -68,6 +68,46 @@ async fn ota_batch_creates_jobs_for_all_vehicles() {
     assert_eq!(status, StatusCode::OK, "{listed}");
     assert_eq!(listed["items"].as_array().unwrap().len(), 1);
 
+    let job_id = detail["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["vehicle_id"] == a)
+        .and_then(|item| item["job"]["id"].as_str())
+        .unwrap();
+    let (status, cancelled) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/ota/batches/{id}/cancel"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cancelled}");
+    assert_eq!(cancelled["cancelled"], 2);
+
+    let (status, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    for item in detail["items"].as_array().unwrap() {
+        assert_eq!(item["job"]["status"], "cancelled");
+    }
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{a}/ota/{job_id}/report"),
+        Some(&admin),
+        Some(json!({"status": "installed"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
     let (status, _) = common::request(
         &app,
         Method::POST,

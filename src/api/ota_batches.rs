@@ -120,3 +120,31 @@ pub async fn get(
         .collect();
     Ok(Json(json!({"batch": batch, "items": rows})))
 }
+
+pub async fn cancel(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    let batch = state
+        .db
+        .ota_batch(&id)
+        .await?
+        .ok_or_else(|| AppError::not_found("batch not found"))?;
+    if !user.can_access_org(&batch.org_name) {
+        return Err(AppError::not_found("batch not found"));
+    }
+    let cancelled = state.db.cancel_ota_batch_jobs(&id).await?;
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "ota.batch.cancel",
+            &id,
+            &format!("cancelled={cancelled}"),
+        )
+        .await?;
+    Ok(Json(json!({"id": id, "cancelled": cancelled})))
+}

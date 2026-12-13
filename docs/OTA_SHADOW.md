@@ -10,6 +10,15 @@
 GET  /api/ota/batches
 POST /api/ota/batches
 GET  /api/ota/batches/{id}
+POST /api/ota/batches/{id}/cancel
+```
+
+取消：
+
+```text
+将 batch 内 pending/downloading job 置为 cancelled
+终态 job 不变
+cancelled job 不能再回执
 ```
 
 创建：

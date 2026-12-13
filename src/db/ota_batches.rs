@@ -156,6 +156,22 @@ impl Db {
         Ok(rows.into_iter().map(map_batch).collect())
     }
 
+    pub async fn cancel_ota_batch_jobs(&self, batch_id: &str) -> AppResult<u64> {
+        let now = now_iso();
+        let result = self
+            .query(
+                "UPDATE ota_jobs
+                 SET status = 'cancelled', updated_at = ?2, completed_at = ?2
+                 WHERE status IN ('pending', 'downloading')
+                   AND id IN (SELECT job_id FROM ota_batch_items WHERE batch_id = ?1)",
+            )
+            .bind(batch_id)
+            .bind(&now)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected())
+    }
+
     pub async fn ota_batch_jobs(
         &self,
         batch_id: &str,

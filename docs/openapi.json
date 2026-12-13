@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
@@ -1129,6 +1129,29 @@
         "responses": {
           "200": {
             "description": "Batch and jobs"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/ota/batches/{id}/cancel": {
+      "post": {
+        "summary": "Cancel pending/downloading batch jobs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancelled count"
           },
           "404": {
             "description": "Not found"
