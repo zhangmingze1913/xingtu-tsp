@@ -51,6 +51,68 @@ impl Db {
         Ok(())
     }
 
+    /// Create the batch, one job per vehicle, and the links atomically.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_ota_batch_with_jobs(
+        &self,
+        batch_id: &str,
+        org_name: &str,
+        firmware_version: &str,
+        url: &str,
+        sha256: &str,
+        created_by: &str,
+        vehicle_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        self.query(
+            "INSERT INTO ota_batches
+             (id, org_name, firmware_version, url, sha256, created_by, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )
+        .bind(batch_id)
+        .bind(org_name)
+        .bind(firmware_version)
+        .bind(url)
+        .bind(sha256)
+        .bind(created_by)
+        .bind(&now)
+        .execute(&mut tx)
+        .await?;
+        let mut created = Vec::with_capacity(vehicle_ids.len());
+        for vehicle_id in vehicle_ids {
+            let job_id = uuid::Uuid::new_v4().to_string();
+            self.query(
+                "INSERT INTO ota_jobs
+                 (id, vehicle_id, org_name, firmware_version, url, sha256, status,
+                  created_by, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)",
+            )
+            .bind(&job_id)
+            .bind(vehicle_id)
+            .bind(org_name)
+            .bind(firmware_version)
+            .bind(url)
+            .bind(sha256)
+            .bind(created_by)
+            .bind(&now)
+            .execute(&mut tx)
+            .await?;
+            self.query(
+                "INSERT INTO ota_batch_items (batch_id, vehicle_id, job_id)
+                 VALUES (?1, ?2, ?3)",
+            )
+            .bind(batch_id)
+            .bind(vehicle_id)
+            .bind(&job_id)
+            .execute(&mut tx)
+            .await?;
+            created.push((vehicle_id.clone(), job_id));
+        }
+        tx.commit().await?;
+        Ok(created)
+    }
+
     pub async fn add_ota_batch_item(
         &self,
         batch_id: &str,

@@ -67,34 +67,16 @@ pub async fn create(
     let batch_id = uuid::Uuid::new_v4().to_string();
     state
         .db
-        .create_ota_batch(
+        .create_ota_batch_with_jobs(
             &batch_id,
             &org,
             payload.version.trim(),
             payload.url.trim(),
             &payload.sha256.to_ascii_lowercase(),
             &user.username,
+            &ids,
         )
         .await?;
-    for vehicle_id in &ids {
-        let job_id = uuid::Uuid::new_v4().to_string();
-        state
-            .db
-            .create_ota_job(
-                &job_id,
-                vehicle_id,
-                &org,
-                payload.version.trim(),
-                payload.url.trim(),
-                &payload.sha256.to_ascii_lowercase(),
-                &user.username,
-            )
-            .await?;
-        state
-            .db
-            .add_ota_batch_item(&batch_id, vehicle_id, &job_id)
-            .await?;
-    }
     state
         .db
         .audit(
