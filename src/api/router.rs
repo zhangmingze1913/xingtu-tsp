@@ -2,7 +2,7 @@ use axum::{
     extract::State,
     http::{header, HeaderName, HeaderValue, Method, Request},
     middleware::Next,
-    response::Response,
+    response::{IntoResponse, Response},
     routing::{get, post, put},
     Router,
 };
@@ -344,6 +344,41 @@ pub fn build_router(state: AppState) -> Router {
             state.clone(),
             security_headers,
         ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            csrf_guard,
+        ))
+}
+
+async fn csrf_guard(
+    State(_state): State<AppState>,
+    request: Request<axum::body::Body>,
+    next: Next,
+) -> Response {
+    let method = request.method().clone();
+    let unsafe_method = matches!(
+        method,
+        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+    );
+    let path = request.uri().path();
+    if unsafe_method
+        && path != "/api/auth/login"
+        && request.headers().get(header::AUTHORIZATION).is_none()
+        && crate::auth::access_cookie(request.headers()).is_some()
+    {
+        let cookie = crate::auth::cookie_value(request.headers(), "tsp_csrf");
+        let supplied = request
+            .headers()
+            .get("x-csrf-token")
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        if cookie.is_none() || supplied.is_none() || cookie != supplied {
+            return AppError::forbidden("CSRF 校验失败").into_response();
+        }
+    }
+    next.run(request).await
 }
 
 async fn security_headers(
@@ -356,7 +391,7 @@ async fn security_headers(
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(
-            "default-src 'self'; script-src 'self' 'sha256-cwjT62ZjcpKqJ5uee4lwOL+wgkODkqJOfDp+UrZ2Wmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ws: wss:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+            "default-src 'self'; script-src 'self' 'sha256-82XjDOFRirWbLF9eBehMZIrCf9LAPpBq6IbQYv2qsF8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ws: wss:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
         ),
     );
     headers.insert(

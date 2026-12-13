@@ -70,8 +70,10 @@ function reset() {
 }
 
 function authHeaders() {
-  const token = localStorage.getItem('tsp_token');
-  return token ? { Authorization: 'Bearer ' + token } : {};
+  const headers = {};
+  const csrf = document.cookie.split('; ').find((item) => item.startsWith('tsp_csrf='));
+  if (csrf) headers['X-CSRF-Token'] = decodeURIComponent(csrf.split('=')[1] || '');
+  return headers;
 }
 
 async function load(url, label) {

@@ -10,6 +10,7 @@
 ```text
 tsp_access    HttpOnly; Path=/;          SameSite=Strict; Secure(production)
 tsp_refresh   HttpOnly; Path=/api/auth;  SameSite=Strict; Secure(production)
+tsp_csrf      Path=/; SameSite=Strict; Secure(production)  # 非 HttpOnly，供 JS 读取
 ```
 
 - access TTL 与 JWT access TTL 一致
@@ -46,10 +47,26 @@ Playwright 7/7
   媒体 iframe / WebSocket 正常工作
 ```
 
+## CSRF
+
+```text
+写请求（POST/PUT/PATCH/DELETE）使用 Cookie 鉴权时：
+  X-CSRF-Token 必须等于 tsp_csrf Cookie
+Bearer/API key 请求不受影响
+登录端点免校验
+刷新/登出同样受保护
+```
+
+测试：
+
+```text
+Cookie-only POST 无 CSRF -> 403
+同时带 tsp_csrf Cookie 与头 -> 201
+```
+
 ## 限制
 
 ```text
-CSRF 依赖 SameSite=Strict，未加 double-submit token
 同源 XSS 仍可发起已登录请求（但读不到 HttpOnly token）
 API 客户端仍从登录 JSON 获取 token
 ```

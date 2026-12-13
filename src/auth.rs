@@ -35,16 +35,20 @@ pub struct AuthUser {
     pub jti: String,
 }
 
-pub(crate) fn access_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
+pub(crate) fn cookie_value(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
     headers
         .get(axum::http::header::COOKIE)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| {
             value.split(';').find_map(|part| {
-                let (name, value) = part.trim().split_once('=')?;
-                (name == "tsp_access" && !value.is_empty()).then(|| value.to_string())
+                let (key, value) = part.trim().split_once('=')?;
+                (key == name && !value.is_empty()).then(|| value.to_string())
             })
         })
+}
+
+pub(crate) fn access_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
+    cookie_value(headers, "tsp_access")
 }
 
 impl AuthUser {

@@ -225,6 +225,11 @@ async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  const method = (options.method || 'GET').toUpperCase();
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrf = document.cookie.split('; ').find((item) => item.startsWith('tsp_csrf='));
+    if (csrf) headers['X-CSRF-Token'] = decodeURIComponent(csrf.split('=')[1] || '');
+  }
   let response;
   try {
     response = await fetch(`/api${path}`, {

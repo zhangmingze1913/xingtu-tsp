@@ -17,6 +17,7 @@ use crate::{
 
 const REFRESH_COOKIE: &str = "tsp_refresh";
 const ACCESS_COOKIE: &str = "tsp_access";
+const CSRF_COOKIE: &str = "tsp_csrf";
 
 fn refresh_cookie(state: &AppState, token: &str) -> String {
     let secure = if state.config.production {
@@ -40,10 +41,20 @@ fn access_cookie(state: &AppState, token: &str) -> String {
     format!("{ACCESS_COOKIE}={token}; HttpOnly; Path=/; SameSite=Strict; Max-Age={max_age}{secure}")
 }
 
-fn clear_auth_cookies() -> [String; 2] {
+fn csrf_cookie(state: &AppState, token: &str) -> String {
+    let secure = if state.config.production {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!("{CSRF_COOKIE}={token}; Path=/; SameSite=Strict{secure}")
+}
+
+fn clear_auth_cookies() -> [String; 3] {
     [
         format!("{REFRESH_COOKIE}=; HttpOnly; Path=/api/auth; SameSite=Strict; Max-Age=0"),
         format!("{ACCESS_COOKIE}=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0"),
+        format!("{CSRF_COOKIE}=; Path=/; SameSite=Strict; Max-Age=0"),
     ]
 }
 
@@ -66,9 +77,13 @@ fn with_auth_cookies<T: IntoResponse>(
     body: T,
 ) -> Response {
     let mut response = body.into_response();
+    let mut csrf_bytes = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut csrf_bytes);
+    let csrf = URL_SAFE_NO_PAD.encode(csrf_bytes);
     for cookie in [
         refresh_cookie(state, refresh_token),
         access_cookie(state, access_token),
+        csrf_cookie(state, &csrf),
     ] {
         if let Ok(value) = HeaderValue::from_str(&cookie) {
             response.headers_mut().append(header::SET_COOKIE, value);

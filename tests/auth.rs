@@ -167,7 +167,15 @@ async fn auth_cookies_are_httponly_and_refresh_without_body_token() {
         .find(|cookie| cookie.starts_with("tsp_access="))
         .expect("access cookie");
     assert!(access.contains("HttpOnly"));
+    let csrf = cookies
+        .iter()
+        .find(|cookie| cookie.starts_with("tsp_csrf="))
+        .expect("csrf cookie");
+    assert!(!csrf.contains("HttpOnly"));
     let refresh_pair = refresh.split(';').next().unwrap();
+    let access_pair = access.split(';').next().unwrap();
+    let csrf_pair = csrf.split(';').next().unwrap();
+    let csrf_value = csrf_pair.strip_prefix("tsp_csrf=").unwrap();
 
     let response = app
         .clone()
@@ -188,4 +196,39 @@ async fn auth_cookies_are_httponly_and_refresh_without_body_token() {
         .get_all(header::SET_COOKIE)
         .iter()
         .any(|value| value.to_str().unwrap().starts_with("tsp_access=")));
+
+    let blocked = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/vehicles")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, access_pair)
+                .body(Body::from(
+                    r#"{"vin":"LSVAA2A41NXCSRF01","plate_no":"CSRF001","model":"CSRF","driver_name":"D","driver_phone":"13800138015","org_name":"Org-A"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(blocked.status(), StatusCode::FORBIDDEN);
+
+    let allowed = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/vehicles")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, format!("{access_pair}; {csrf_pair}"))
+                .header("x-csrf-token", csrf_value)
+                .body(Body::from(
+                    r#"{"vin":"LSVAA2A41NXCSRF01","plate_no":"CSRF001","model":"CSRF","driver_name":"D","driver_phone":"13800138015","org_name":"Org-A"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(allowed.status(), StatusCode::CREATED);
 }
