@@ -107,7 +107,7 @@ impl Db {
     }
 }
 
-fn map_job(row: sqlx::any::AnyRow) -> OtaJob {
+pub(super) fn map_job(row: sqlx::any::AnyRow) -> OtaJob {
     OtaJob {
         id: row.get(0),
         vehicle_id: row.get(1),

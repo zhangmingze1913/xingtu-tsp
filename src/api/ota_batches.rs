@@ -111,11 +111,12 @@ pub async fn get(
     if !user.can_access_org(&batch.org_name) {
         return Err(AppError::not_found("batch not found"));
     }
-    let items = state.db.ota_batch_items(&id).await?;
-    let mut rows = Vec::new();
-    for item in items {
-        let job = state.db.ota_job(&item.job_id).await?;
-        rows.push(json!({"vehicle_id": item.vehicle_id, "job": job}));
-    }
+    let rows: Vec<Value> = state
+        .db
+        .ota_batch_jobs(&id)
+        .await?
+        .into_iter()
+        .map(|(vehicle_id, job)| json!({"vehicle_id": vehicle_id, "job": job}))
+        .collect();
     Ok(Json(json!({"batch": batch, "items": rows})))
 }

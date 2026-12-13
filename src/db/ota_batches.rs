@@ -156,6 +156,29 @@ impl Db {
         Ok(rows.into_iter().map(map_batch).collect())
     }
 
+    pub async fn ota_batch_jobs(
+        &self,
+        batch_id: &str,
+    ) -> AppResult<Vec<(String, super::ota::OtaJob)>> {
+        let rows = self
+            .query(
+                "SELECT j.id, j.vehicle_id, j.org_name, j.firmware_version, j.url, j.sha256,
+                        j.status, j.created_by, j.error, j.created_at, j.updated_at, j.completed_at,
+                        i.vehicle_id
+                 FROM ota_batch_items i
+                 JOIN ota_jobs j ON j.id = i.job_id
+                 WHERE i.batch_id = ?1
+                 ORDER BY i.vehicle_id",
+            )
+            .bind(batch_id)
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.get(12), super::ota::map_job(row)))
+            .collect())
+    }
+
     pub async fn ota_batch_items(&self, batch_id: &str) -> AppResult<Vec<OtaBatchItem>> {
         let rows = self
             .query(
