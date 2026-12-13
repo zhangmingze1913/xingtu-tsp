@@ -36,6 +36,11 @@ const ALLOWED_COMMANDS: &[&str] = &[
 ];
 
 #[derive(Debug, Deserialize)]
+pub struct RenewKeyRequest {
+    pub ttl_hours: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct CreateKeyRequest {
     pub subject_type: String,
     pub subject_name: String,
@@ -324,6 +329,123 @@ pub async fn key_command(
         .await?;
     services::commands::dispatch(state.clone(), command.clone());
     Ok((StatusCode::ACCEPTED, Json(command)))
+}
+
+pub async fn renew(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((id, key_id)): Path<(String, String)>,
+    Json(payload): Json<RenewKeyRequest>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    require_vehicle(&state, &user, &id).await?;
+    let key = state
+        .db
+        .vehicle_key(&id, &key_id)
+        .await?
+        .ok_or_else(|| AppError::not_found("key not found"))?;
+    if key.revoked_at.is_some() {
+        return Err(AppError::not_found("key not found"));
+    }
+    if !key_active(&key) {
+        return Err(AppError::conflict("expired keys must be rotated"));
+    }
+    let Some(valid_from) = parse_time(&key.valid_from) else {
+        return Err(AppError::conflict("key validity is invalid"));
+    };
+    let Some(old_until) = parse_time(&key.valid_until) else {
+        return Err(AppError::conflict("key validity is invalid"));
+    };
+    let ttl = payload.ttl_hours.unwrap_or(24).clamp(1, 8760);
+    let max_until = valid_from + Duration::hours(8760);
+    let new_until = (Utc::now() + Duration::hours(ttl)).min(max_until);
+    if new_until <= old_until {
+        return Err(AppError::conflict(
+            "key already reaches its maximum lifetime",
+        ));
+    }
+    let new_until_text = new_until.to_rfc3339();
+    if !state
+        .db
+        .renew_vehicle_key(&id, &key_id, &new_until_text)
+        .await?
+    {
+        return Err(AppError::conflict("key could not be renewed"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "vehicle.key.renew",
+            &key_id,
+            &format!("vehicle={id};valid_until={new_until_text}"),
+        )
+        .await?;
+    Ok(Json(json!({
+        "id": key_id,
+        "valid_until": new_until_text,
+        "max_lifetime_hours": 8760
+    })))
+}
+
+pub async fn rotate(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((id, key_id)): Path<(String, String)>,
+    Json(payload): Json<RenewKeyRequest>,
+) -> Result<Json<Value>, AppError> {
+    user.require_write()?;
+    require_vehicle(&state, &user, &id).await?;
+    let key = state
+        .db
+        .vehicle_key(&id, &key_id)
+        .await?
+        .ok_or_else(|| AppError::not_found("key not found"))?;
+    if key.revoked_at.is_some() {
+        return Err(AppError::not_found("key not found"));
+    }
+    let ttl = payload.ttl_hours.unwrap_or(24).clamp(1, 8760);
+    let now = Utc::now();
+    let valid_from = now.to_rfc3339();
+    let valid_until = (now + Duration::hours(ttl)).to_rfc3339();
+    let new_key_text = new_key();
+    let new_id = uuid::Uuid::new_v4().to_string();
+    if !state
+        .db
+        .rotate_vehicle_key(
+            &id,
+            &key_id,
+            &new_id,
+            &hash_key(&new_key_text),
+            &key.permissions,
+            &valid_from,
+            &valid_until,
+            &user.username,
+        )
+        .await?
+    {
+        return Err(AppError::not_found("key not found"));
+    }
+    state
+        .db
+        .audit(
+            Some(&user.id),
+            Some(&user.username),
+            "vehicle.key.rotate",
+            &key_id,
+            &format!("vehicle={id};new_key={new_id}"),
+        )
+        .await?;
+    Ok(Json(json!({
+        "id": new_id,
+        "rotated_from": key_id,
+        "key": new_key_text,
+        "permissions": key.permissions.split(',').collect::<Vec<_>>(),
+        "valid_from": valid_from,
+        "valid_until": valid_until,
+        "warning": "key is shown once"
+    })))
 }
 
 #[cfg(test)]

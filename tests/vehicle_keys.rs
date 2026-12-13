@@ -153,3 +153,119 @@ async fn digital_key_authorizes_only_granted_commands() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn key_renew_and_rotate_invalidate_the_old_key() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let (status, vehicle) = common::request(
+        &app,
+        Method::POST,
+        "/api/vehicles",
+        Some(&admin),
+        Some(json!({
+            "vin": "LSVAA2A41NXKEYR01",
+            "plate_no": "KEYR001",
+            "model": "KEY-R",
+            "driver_name": "Owner",
+            "driver_phone": "13800138018",
+            "org_name": "Org-A"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{vehicle}");
+    let vehicle_id = vehicle["id"].as_str().unwrap();
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/telemetry",
+        Some(&admin),
+        Some(json!({
+            "vehicle_id": vehicle_id,
+            "lat": 31.2304,
+            "lon": 121.4737,
+            "speed": 20.0,
+            "heading": 90.0,
+            "ignition": true,
+            "soc": 60.0
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, created) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{vehicle_id}/keys"),
+        Some(&admin),
+        Some(json!({
+            "subject_type": "driver",
+            "subject_name": "Renew",
+            "permissions": ["lock", "unlock"],
+            "ttl_hours": 1
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let key_id = created["id"].as_str().unwrap();
+    let old_key = created["key"].as_str().unwrap();
+    let old_until = created["valid_until"].as_str().unwrap().to_string();
+    let (status, renewed) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{vehicle_id}/keys/{key_id}/renew"),
+        Some(&admin),
+        Some(json!({"ttl_hours": 4})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{renewed}");
+    let new_until = renewed["valid_until"].as_str().unwrap();
+    assert!(new_until > old_until.as_str());
+
+    let (status, rotated) = common::request(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{vehicle_id}/keys/{key_id}/rotate"),
+        Some(&admin),
+        Some(json!({"ttl_hours": 2})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{rotated}");
+    let new_key = rotated["key"].as_str().unwrap();
+    assert_ne!(new_key, old_key);
+    let (status, listed) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/vehicles/{vehicle_id}/keys"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let items = listed["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(
+        items
+            .iter()
+            .filter(|item| item["status"] == "revoked")
+            .count(),
+        1
+    );
+    let (status, _) = common::request_with_headers(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{vehicle_id}/key-commands"),
+        &[("x-vehicle-key", old_key), ("x-vehicle-nonce", "nonce-old")],
+        Some(json!({"command": "lock"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, command) = common::request_with_headers(
+        &app,
+        Method::POST,
+        &format!("/api/vehicles/{vehicle_id}/key-commands"),
+        &[("x-vehicle-key", new_key), ("x-vehicle-nonce", "nonce-new")],
+        Some(json!({"command": "lock"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{command}");
+}

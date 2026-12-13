@@ -20,6 +20,8 @@
 POST   /api/vehicles/{id}/keys                 创建钥匙（write）
 GET    /api/vehicles/{id}/keys                 列表（read）
 DELETE /api/vehicles/{id}/keys/{key_id}        撤销（write）
+POST   /api/vehicles/{id}/keys/{key_id}/renew  续期（write）
+POST   /api/vehicles/{id}/keys/{key_id}/rotate 轮换（write）
 POST   /api/vehicles/{id}/key-commands         使用钥匙下发远控（无 JWT）
 ```
 
@@ -145,4 +147,22 @@ key_is_bound_to_vehicle_and_revocable
 ```text
 Step 3 MQTT/HJ1239 接入
 Step 4 OTA/设备影子
+```
+
+
+## 续期与轮换
+
+```text
+renew: 只延长未撤销且未过期 key 的 valid_until
+       总生命周期从 valid_from 起最多 8760 小时
+rotate: 新 key 同 subject/permissions，旧 key 同事务撤销
+        新明文只返回一次
+```
+
+测试：
+
+```text
+续期后 valid_until 增大
+轮换后旧 key 401，新 key 可下发命令
+列表包含 1 个 revoked
 ```

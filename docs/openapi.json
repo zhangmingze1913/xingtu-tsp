@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
@@ -1365,6 +1365,74 @@
           },
           "409": {
             "description": "Not pending"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/keys/{key_id}/renew": {
+      "post": {
+        "summary": "Renew a digital key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated/new key"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Expired/max lifetime"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/keys/{key_id}/rotate": {
+      "post": {
+        "summary": "Rotate a digital key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated/new key"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Expired/max lifetime"
           }
         }
       }

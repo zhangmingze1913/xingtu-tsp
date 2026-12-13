@@ -78,6 +78,14 @@ pub fn build_router(state: AppState) -> Router {
             axum::routing::delete(vehicle_keys::revoke),
         )
         .route(
+            "/vehicles/{id}/keys/{key_id}/renew",
+            post(vehicle_keys::renew),
+        )
+        .route(
+            "/vehicles/{id}/keys/{key_id}/rotate",
+            post(vehicle_keys::rotate),
+        )
+        .route(
             "/vehicles/{id}/key-commands",
             post(vehicle_keys::key_command),
         )

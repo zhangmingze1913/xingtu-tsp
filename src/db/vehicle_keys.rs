@@ -83,6 +83,108 @@ impl Db {
         Ok(row.map(map_key))
     }
 
+    pub async fn vehicle_key(
+        &self,
+        vehicle_id: &str,
+        key_id: &str,
+    ) -> AppResult<Option<VehicleKey>> {
+        let row = self
+            .query(
+                "SELECT id, vehicle_id, org_name, subject_type, subject_name, permissions,
+                        key_hash, valid_from, valid_until, revoked_at
+                 FROM vehicle_keys WHERE vehicle_id = ?1 AND id = ?2",
+            )
+            .bind(vehicle_id)
+            .bind(key_id)
+            .fetch_optional(self.pool())
+            .await?;
+        Ok(row.map(map_key))
+    }
+
+    pub async fn renew_vehicle_key(
+        &self,
+        vehicle_id: &str,
+        key_id: &str,
+        valid_until: &str,
+    ) -> AppResult<bool> {
+        let result = self
+            .query(
+                "UPDATE vehicle_keys SET valid_until = ?3
+                 WHERE vehicle_id = ?1 AND id = ?2 AND revoked_at IS NULL
+                   AND valid_until < ?3",
+            )
+            .bind(vehicle_id)
+            .bind(key_id)
+            .bind(valid_until)
+            .execute(self.pool())
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// Issue a new key and revoke the old one in one transaction.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn rotate_vehicle_key(
+        &self,
+        vehicle_id: &str,
+        old_key_id: &str,
+        new_key_id: &str,
+        new_key_hash: &str,
+        permissions: &str,
+        valid_from: &str,
+        valid_until: &str,
+        created_by: &str,
+    ) -> AppResult<bool> {
+        let now = now_iso();
+        let mut tx = self.pool().begin().await?;
+        let old = self
+            .query(
+                "SELECT org_name, subject_type, subject_name
+                 FROM vehicle_keys
+                 WHERE vehicle_id = ?1 AND id = ?2 AND revoked_at IS NULL",
+            )
+            .bind(vehicle_id)
+            .bind(old_key_id)
+            .fetch_optional(&mut tx)
+            .await?;
+        let Some(old) = old else {
+            tx.rollback().await?;
+            return Ok(false);
+        };
+        let org_name: String = old.get(0);
+        let subject_type: String = old.get(1);
+        let subject_name: String = old.get(2);
+        self.query(
+            "INSERT INTO vehicle_keys
+             (id, vehicle_id, org_name, subject_type, subject_name, permissions,
+              key_hash, valid_from, valid_until, created_by, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        )
+        .bind(new_key_id)
+        .bind(vehicle_id)
+        .bind(&org_name)
+        .bind(&subject_type)
+        .bind(&subject_name)
+        .bind(permissions)
+        .bind(new_key_hash)
+        .bind(valid_from)
+        .bind(valid_until)
+        .bind(created_by)
+        .bind(&now)
+        .execute(&mut tx)
+        .await?;
+        self.query(
+            "UPDATE vehicle_keys SET revoked_at = ?3
+             WHERE vehicle_id = ?1 AND id = ?2 AND revoked_at IS NULL",
+        )
+        .bind(vehicle_id)
+        .bind(old_key_id)
+        .bind(&now)
+        .execute(&mut tx)
+        .await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
     pub async fn revoke_vehicle_key(&self, vehicle_id: &str, key_id: &str) -> AppResult<bool> {
         let result = self
             .query(

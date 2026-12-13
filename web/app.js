@@ -1203,7 +1203,9 @@ async function openVehicleModal(id) {
       <div class="mini-alert">
         <span class="dot" style="background:${key.status === 'active' ? '#52e0a3' : '#6b7c91'}"></span>
         <div style="flex:1"><strong>${escapeHtml(key.subject_name)} · ${escapeHtml(key.subject_type)}</strong><span>${escapeHtml(key.status)} · ${escapeHtml((key.permissions || []).join(','))} · 至 ${fmtDate(key.valid_until)}</span></div>
-        ${canWrite() && key.status === 'active' ? `<button class="icon-btn" title="撤销" data-action="revoke-key" data-vehicle-id="${escapeAttr(vehicle.id)}" data-key-id="${escapeAttr(key.id)}">${icon('close')}</button>` : ''}
+        ${canWrite() && key.status === 'active' ? `<button class="icon-btn" title="续期" data-action="renew-key" data-vehicle-id="${escapeAttr(vehicle.id)}" data-key-id="${escapeAttr(key.id)}">${icon('refresh')}</button>
+        <button class="icon-btn" title="轮换" data-action="rotate-key" data-vehicle-id="${escapeAttr(vehicle.id)}" data-key-id="${escapeAttr(key.id)}">${icon('key')}</button>
+        <button class="icon-btn" title="撤销" data-action="revoke-key" data-vehicle-id="${escapeAttr(vehicle.id)}" data-key-id="${escapeAttr(key.id)}">${icon('close')}</button>` : ''}
       </div>`).join('');
     const otaRows = (ota.items || []).map((job) => {
       const status = { pending: '等待', downloading: '下载中', installed: '已安装', failed: '失败' }[job.status] || job.status;
@@ -1425,6 +1427,43 @@ async function saveKey(vehicleId) {
     });
   } catch (error) {
     toast('创建钥匙失败', error.message, 'error');
+  }
+}
+
+
+async function renewVehicleKey(vehicleId, keyId) {
+  const ttl = prompt('续期小时数（总生命周期上限 8760）', '24');
+  if (!ttl) return;
+  try {
+    const result = await api(`/vehicles/${encodeURIComponent(vehicleId)}/keys/${encodeURIComponent(keyId)}/renew`, {
+      method: 'POST',
+      body: { ttl_hours: Number(ttl) }
+    });
+    toast('续期成功', `有效至 ${fmtDate(result.valid_until)}`);
+    await openVehicleModal(vehicleId);
+  } catch (error) {
+    toast('续期失败', error.message, 'error');
+  }
+}
+
+async function rotateVehicleKey(vehicleId, keyId) {
+  if (!confirm('轮换会立即撤销旧钥匙并生成新钥匙，继续？')) return;
+  const ttl = prompt('新钥匙有效期小时数', '24');
+  if (!ttl) return;
+  try {
+    const result = await api(`/vehicles/${encodeURIComponent(vehicleId)}/keys/${encodeURIComponent(keyId)}/rotate`, {
+      method: 'POST',
+      body: { ttl_hours: Number(ttl) }
+    });
+    openModal({
+      title: '新钥匙（仅显示一次）',
+      subtitle: `旧钥匙 ${keyId} 已撤销`,
+      body: `<div class="form-field full"><label>数字钥匙</label><input readonly value="${escapeAttr(result.key)}" style="font-family:monospace"></div>
+        <p class="text-muted">有效至 ${escapeHtml(fmtDate(result.valid_until))}</p>`,
+      footer: `<button class="btn btn-primary" data-action="key-done" data-id="${escapeAttr(vehicleId)}">我已保存</button>`
+    });
+  } catch (error) {
+    toast('轮换失败', error.message, 'error');
   }
 }
 
@@ -2907,6 +2946,8 @@ async function handleAction(element, event) {
     case 'save-key': saveKey(id); break;
     case 'key-done': closeModal(); openVehicleModal(id); break;
     case 'revoke-key': revokeVehicleKey(element.dataset.vehicleId, element.dataset.keyId); break;
+    case 'renew-key': renewVehicleKey(element.dataset.vehicleId, element.dataset.keyId); break;
+    case 'rotate-key': rotateVehicleKey(element.dataset.vehicleId, element.dataset.keyId); break;
     case 'edit-shadow': openShadowModal(id); break;
     case 'save-shadow': saveShadowDesired(id); break;
     case 'save-ota': saveOtaJob(id); break;
