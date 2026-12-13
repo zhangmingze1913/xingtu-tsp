@@ -1,0 +1,126 @@
+//! OTA batches across multiple vehicles.
+
+use sqlx::Row;
+
+use crate::{error::AppResult, util::now_iso};
+
+use super::Db;
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtaBatch {
+    pub id: String,
+    pub org_name: String,
+    pub firmware_version: String,
+    pub url: String,
+    pub sha256: String,
+    pub created_by: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtaBatchItem {
+    pub vehicle_id: String,
+    pub job_id: String,
+}
+
+impl Db {
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_ota_batch(
+        &self,
+        id: &str,
+        org_name: &str,
+        firmware_version: &str,
+        url: &str,
+        sha256: &str,
+        created_by: &str,
+    ) -> AppResult<()> {
+        self.query(
+            "INSERT INTO ota_batches
+             (id, org_name, firmware_version, url, sha256, created_by, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )
+        .bind(id)
+        .bind(org_name)
+        .bind(firmware_version)
+        .bind(url)
+        .bind(sha256)
+        .bind(created_by)
+        .bind(now_iso())
+        .execute(self.pool())
+        .await?;
+        Ok(())
+    }
+
+    pub async fn add_ota_batch_item(
+        &self,
+        batch_id: &str,
+        vehicle_id: &str,
+        job_id: &str,
+    ) -> AppResult<()> {
+        self.query(
+            "INSERT INTO ota_batch_items (batch_id, vehicle_id, job_id)
+             VALUES (?1, ?2, ?3)",
+        )
+        .bind(batch_id)
+        .bind(vehicle_id)
+        .bind(job_id)
+        .execute(self.pool())
+        .await?;
+        Ok(())
+    }
+
+    pub async fn ota_batch(&self, id: &str) -> AppResult<Option<OtaBatch>> {
+        let row = self
+            .query(
+                "SELECT id, org_name, firmware_version, url, sha256, created_by, created_at
+                 FROM ota_batches WHERE id = ?1",
+            )
+            .bind(id)
+            .fetch_optional(self.pool())
+            .await?;
+        Ok(row.map(map_batch))
+    }
+
+    pub async fn list_ota_batches(&self, org: &str) -> AppResult<Vec<OtaBatch>> {
+        let rows = self
+            .query(
+                "SELECT id, org_name, firmware_version, url, sha256, created_by, created_at
+                 FROM ota_batches WHERE (?1 = '*' OR org_name = ?1)
+                 ORDER BY created_at DESC",
+            )
+            .bind(org)
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows.into_iter().map(map_batch).collect())
+    }
+
+    pub async fn ota_batch_items(&self, batch_id: &str) -> AppResult<Vec<OtaBatchItem>> {
+        let rows = self
+            .query(
+                "SELECT vehicle_id, job_id FROM ota_batch_items WHERE batch_id = ?1
+                 ORDER BY vehicle_id",
+            )
+            .bind(batch_id)
+            .fetch_all(self.pool())
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| OtaBatchItem {
+                vehicle_id: row.get(0),
+                job_id: row.get(1),
+            })
+            .collect())
+    }
+}
+
+fn map_batch(row: sqlx::any::AnyRow) -> OtaBatch {
+    OtaBatch {
+        id: row.get(0),
+        org_name: row.get(1),
+        firmware_version: row.get(2),
+        url: row.get(3),
+        sha256: row.get(4),
+        created_by: row.get(5),
+        created_at: row.get(6),
+    }
+}

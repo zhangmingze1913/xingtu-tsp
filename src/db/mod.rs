@@ -64,6 +64,7 @@ pub mod jt809;
 pub mod key_nonces;
 pub mod orgs;
 pub mod ota;
+pub mod ota_batches;
 pub mod pii_vault;
 pub mod resellers;
 pub mod telemetry;

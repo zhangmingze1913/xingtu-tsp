@@ -1,0 +1,85 @@
+mod common;
+
+use axum::http::{Method, StatusCode};
+use serde_json::json;
+
+async fn create_vehicle(app: &axum::Router, token: &str, vin: &str, plate: &str) -> String {
+    let (status, vehicle) = common::request(
+        app,
+        Method::POST,
+        "/api/vehicles",
+        Some(token),
+        Some(json!({
+            "vin": vin,
+            "plate_no": plate,
+            "model": "BATCH-1",
+            "driver_name": "Batch",
+            "driver_phone": "13800138016",
+            "org_name": "Org-A"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{vehicle}");
+    vehicle["id"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn ota_batch_creates_jobs_for_all_vehicles() {
+    let (app, _state) = common::setup().await;
+    let admin = common::login(&app).await;
+    let a = create_vehicle(&app, &admin, "LSVAA2A41NXBATCH1", "BATCH001").await;
+    let b = create_vehicle(&app, &admin, "LSVAA2A41NXBATCH2", "BATCH002").await;
+    let sha = "b".repeat(64);
+    let (status, batch) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(json!({
+            "vehicle_ids": [a, b],
+            "version": "2.0.0",
+            "url": "https://example.com/batch.bin",
+            "sha256": sha
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{batch}");
+    let id = batch["batch"]["id"].as_str().unwrap();
+    assert_eq!(batch["vehicle_ids"].as_array().unwrap().len(), 2);
+
+    let (status, detail) = common::request(
+        &app,
+        Method::GET,
+        &format!("/api/ota/batches/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{detail}");
+    let items = detail["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    for item in items {
+        assert_eq!(item["job"]["status"], "pending");
+        assert_eq!(item["job"]["firmware_version"], "2.0.0");
+    }
+
+    let (status, listed) =
+        common::request(&app, Method::GET, "/api/ota/batches", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+
+    let (status, _) = common::request(
+        &app,
+        Method::POST,
+        "/api/ota/batches",
+        Some(&admin),
+        Some(json!({
+            "vehicle_ids": [],
+            "version": "2.0.1",
+            "url": "https://example.com/batch.bin",
+            "sha256": "c".repeat(64)
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

@@ -247,6 +247,29 @@ impl Db {
             "CREATE INDEX IF NOT EXISTS idx_audit_activation
              ON audit_logs(action, target, created_at)"
         };
+        self.apply_migration(
+            "0038_ota_batches",
+            "CREATE TABLE IF NOT EXISTS ota_batches (
+                 id VARCHAR(64) PRIMARY KEY,
+                 org_name VARCHAR(128) NOT NULL,
+                 firmware_version VARCHAR(64) NOT NULL,
+                 url VARCHAR(512) NOT NULL,
+                 sha256 VARCHAR(64) NOT NULL,
+                 created_by VARCHAR(128) NOT NULL,
+                 created_at VARCHAR(40) NOT NULL
+             )",
+        )
+        .await?;
+        self.apply_migration(
+            "0039_ota_batch_items",
+            "CREATE TABLE IF NOT EXISTS ota_batch_items (
+                 batch_id VARCHAR(64) NOT NULL,
+                 vehicle_id VARCHAR(64) NOT NULL,
+                 job_id VARCHAR(64) NOT NULL,
+                 PRIMARY KEY (batch_id, vehicle_id)
+             )",
+        )
+        .await?;
         self.apply_migration("0037_audit_activation_index", audit_index)
             .await?;
         self.apply_migration(

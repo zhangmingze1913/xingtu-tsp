@@ -17,6 +17,7 @@ pub mod media;
 pub mod openapi;
 pub mod orgs;
 pub mod ota;
+pub mod ota_batches;
 pub mod resellers;
 pub mod security;
 pub mod telemetry;

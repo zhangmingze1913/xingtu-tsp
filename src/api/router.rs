@@ -15,9 +15,9 @@ use tower_http::{
 
 use super::{
     alerts, analytics, api_keys, audit, auth, branding, cluster, commands, dashboard, gb32960,
-    geofences, health, integrations, media, openapi, orgs, ota, resellers, security, telemetry,
-    terminal_downlink, terminals, trips, users, vehicle_activation, vehicle_keys, vehicle_shadow,
-    vehicles, webhooks, ws,
+    geofences, health, integrations, media, openapi, orgs, ota, ota_batches, resellers, security,
+    telemetry, terminal_downlink, terminals, trips, users, vehicle_activation, vehicle_keys,
+    vehicle_shadow, vehicles, webhooks, ws,
 };
 use crate::{error::AppError, state::AppState};
 
@@ -91,6 +91,11 @@ pub fn build_router(state: AppState) -> Router {
             post(vehicle_shadow::put_reported),
         )
         .route("/vehicles/{id}/ota", get(ota::list).post(ota::create))
+        .route(
+            "/ota/batches",
+            get(ota_batches::list).post(ota_batches::create),
+        )
+        .route("/ota/batches/{id}", get(ota_batches::get))
         .route("/vehicles/{id}/ota/{job_id}/report", post(ota::report))
         .route(
             "/vehicles/{id}/activation",

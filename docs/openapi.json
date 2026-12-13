@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xingtu-tsp API",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "description": "TSP reference implementation API contract. Not a certified conformance claim."
   },
   "servers": [
@@ -1088,6 +1088,50 @@
           },
           "404": {
             "description": "Source/target not found"
+          }
+        }
+      }
+    },
+    "/ota/batches": {
+      "get": {
+        "summary": "List OTA batches",
+        "responses": {
+          "200": {
+            "description": "Batches"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create OTA batch",
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid vehicles/version/url/sha"
+          }
+        }
+      }
+    },
+    "/ota/batches/{id}": {
+      "get": {
+        "summary": "Get OTA batch and jobs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Batch and jobs"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       }

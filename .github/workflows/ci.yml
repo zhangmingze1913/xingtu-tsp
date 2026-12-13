@@ -48,7 +48,7 @@ jobs:
             --test jt809_tls_sim --test gb32960_sim --test jt1078_sim \
             --test pii_vault --test standards_fuzz \
             --test vehicle_activation --test vehicle_keys --test vehicle_owners --test ota_shadow \
-            --test analytics --test users
+            --test ota_batches --test analytics --test users
 
 
   e2e:

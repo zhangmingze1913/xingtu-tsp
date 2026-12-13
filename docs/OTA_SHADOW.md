@@ -4,6 +4,34 @@
 > 对照：华为云 VDAS 的设备管理/OTA 能力
 > 范围：desired/reported shadow、版本号、OTA 任务与回执状态机；不包含固件签名验证/差分升级/灰度批次。
 
+## 批次
+
+```http
+GET  /api/ota/batches
+POST /api/ota/batches
+GET  /api/ota/batches/{id}
+```
+
+创建：
+
+```json
+{
+  "vehicle_ids": ["veh-1", "veh-2"],
+  "version": "2.0.0",
+  "url": "https://example.com/fw.bin",
+  "sha256": "64-hex"
+}
+```
+
+规则：
+
+```text
+1..=100 辆车，去重
+同一批次必须同组织
+为每辆车创建独立 OTA job
+批次查询返回每辆车的 job 状态
+```
+
 ## 设备影子
 
 ```http
