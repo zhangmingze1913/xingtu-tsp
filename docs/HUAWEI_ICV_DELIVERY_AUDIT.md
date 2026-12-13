@@ -1,7 +1,7 @@
 # 华为 IoV/VDAS 对标交付审计
 
 > 审计日期：2026-12-13
-> 仓库基线：`9359a62`
+> 仓库基线：`f0744d0`
 > 对照：
 > - https://www.huaweicloud.com/product/iot/icv.html
 > - https://www.huaweicloud.com/solution/implementations/vdas.html
@@ -219,4 +219,47 @@ ISO/功能安全
 3. 浏览器 E2E 覆盖核心运营页
 4. HJ1239/设备接入（拿到规范后）
 5. 多源 50k 压测（拿到环境后）
+```
+
+
+## 7. 交付冻结（2026-12-13）
+
+内部可实施的对标步骤已完成：
+
+```text
+车辆激活/车主绑定/转让
+数字钥匙/权限/撤销/nonce
+设备影子/OTA 创建与回执
+运营分析
+MQTT JSON 接入
+IAM 用户/密码/吊销/Redis 传播
+浏览器 E2E 6 个场景
+CI test + e2e 双绿
+```
+
+最终验证：
+
+```text
+lib                    346 passed
+integration            75 passed
+Playwright              6 passed
+GitHub Actions          run 49046282646 success
+```
+
+外部未完成：
+
+```text
+HJ1239 规范/设备
+50k/100k/1M 多源多节点
+湖仓/实时入湖
+移动端/视频 AI/V2X
+等保/部标认证
+华为租户控制台逐页对照
+```
+
+结论：
+
+```text
+本轮目标范围内（评估、规划、内部步骤、每步测试/文档/提交）已完成。
+外部能力未实现，也未声明为已完成。
 ```
